@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Megaku</title>
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <header><h1>Megaku</h1><p>Prime Video → Anki</p></header>
+      <nav aria-label="Megaku">
+        <a href="#vocabulary" aria-current="page">Từ vựng</a>
+        <a href="#subtitles">Phụ đề</a>
+        <a href="#drafts">Bản nháp</a>
+        <a href="#settings">Cài đặt</a>
+      </nav>
+    </aside>
+    <main>
+    <section data-view="settings" aria-labelledby="settingsTitle" hidden>
+      <h2 id="settingsTitle">Cài đặt</h2>
+      <p>Kết nối Anki Desktop qua AnkiConnect và chọn các trường trên bộ thẻ đang dùng.</p>
+      <form id="settings">
+        <div class="row">
+          <label>API key (nếu có)<input id="apiKey" type="password" autocomplete="off"></label>
+          <button id="connect" type="button">Kết nối Anki</button>
+        </div>
+        <div class="grid">
+          <label>Bộ thẻ<select id="deck" required></select></label>
+          <label>Loại ghi chú (note type)<select id="model"></select></label>
+          <label>Câu phụ đề<select id="sentence" required></select></label>
+          <label>Từ cần học<select id="target"></select></label>
+          <label>Âm thanh<select id="media"></select></label>
+          <label>Ảnh<select id="image"></select></label>
+          <label>Nguồn và thời điểm<select id="source"></select></label>
+          <label>Chế độ ghi<select id="mode"><option value="audio">Ảnh tĩnh và âm thanh</option><option value="text">Chỉ phụ đề</option></select></label>
+          <label>Ngôn ngữ phụ đề<select id="language"><option value="ja">Tiếng Nhật</option><option value="en">Tiếng Anh</option><option value="zh">Tiếng Trung</option><option value="ko">Tiếng Hàn</option><option value="vi">Tiếng Việt</option><option value="es">Tiếng Tây Ban Nha</option><option value="fr">Tiếng Pháp</option><option value="de">Tiếng Đức</option></select></label>
+        </div>
+        <button type="submit" class="primary">Lưu cài đặt</button>
+        <p id="connectionStatus" role="status"></p>
+      </form>
+    </section>
+    <section data-view="vocabulary" aria-labelledby="vocabularyTitle">
+      <div class="view-header">
+        <h2 id="vocabularyTitle">Từ vựng</h2>
+        <div class="row import-actions">
+          <div class="file-picker">
+            <input id="words" type="file" accept=".json,application/json">
+            <label for="words">Nhập tệp JSON</label>
+          </div>
+          <button id="exportWords" type="button" disabled>Xuất JSON kiểu asbplayer</button>
+          <button id="backupFolder" type="button">Chọn thư mục localstorage</button>
+          <button id="renewBackupAccess" type="button" hidden>Cấp lại quyền ghi</button>
+        </div>
+      </div>
+      <p id="wordStatus" role="status"></p>
+      <p id="backupStatus" role="status">Chọn thư mục localstorage để cập nhật JSON ngay khi kho từ thay đổi.</p>
+      <figure class="word-chart">
+        <figcaption id="wordTotal"></figcaption>
+        <ul id="wordChart"></ul>
+      </figure>
+      <div class="word-browser" aria-labelledby="wordListTitle">
+        <div class="view-header">
+          <h3 id="wordListTitle">Chưa gặp trong tập</h3>
+          <input id="wordSearch" type="search" placeholder="Tìm từ" aria-label="Tìm trong danh sách từ">
+        </div>
+        <p id="episodeWordStatus" role="status"></p>
+        <ul id="wordList"></ul>
+        <div id="wordPagination" class="word-pagination" hidden>
+          <button id="previousWords" type="button">Trước</button>
+          <span id="wordPage" aria-live="polite"></span>
+          <button id="nextWords" type="button">Sau</button>
+        </div>
+      </div>
+    </section>
+    <section data-view="subtitles" id="subtitles" aria-labelledby="subtitlesTitle" hidden>
+      <div class="view-header">
+        <h2 id="subtitlesTitle">Phụ đề đang phát</h2>
+        <label class="subtitle-follow" id="subtitleFollowLabel" hidden><input id="subtitleFollow" type="checkbox" checked> Tự cuộn theo phim</label>
+      </div>
+      <p id="subtitleStatus" role="status">Đang kết nối với tập phim…</p>
+      <p id="subtitleNow" hidden></p>
+      <ol id="subtitleList" aria-label="Danh sách phụ đề"></ol>
+    </section>
+    <section data-view="drafts" aria-labelledby="draftsTitle" hidden>
+      <h2 id="draftsTitle">Bản nháp</h2>
+      <p id="draftStatus" role="status"></p>
+      <div id="drafts"></div>
+    </section>
+    </main>
+  </div>
+  <template id="draftTemplate">
+    <article>
+      <div class="draft-title"></div>
+      <p class="draft-error"></p>
+      <label>Câu phụ đề<textarea rows="3" required></textarea></label>
+      <label>Từ cần học<input type="text"></label>
+      <div class="row">
+        <button class="primary send" type="button">Gửi sang Anki</button>
+        <button class="discard" type="button">Xóa bản nháp</button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

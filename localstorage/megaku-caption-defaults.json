@@ -1,0 +1,10 @@
+{
+  "captionPlacement": "bottom",
+  "captionStyle": {
+    "size": null,
+    "font": "system-ui",
+    "color": "#ffffff",
+    "backgroundColor": "#111111",
+    "background": 85
+  }
+}

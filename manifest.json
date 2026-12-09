@@ -1,0 +1,94 @@
+{
+  "manifest_version": 3,
+  "name": "Megaku",
+  "version": "0.4.0",
+  "description": "Ghi câu khi xem Prime Video và gửi sang Anki.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "tabCapture",
+    "offscreen",
+    "alarms",
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://*.primevideo.com/*",
+    "https://*.aiv-cdn.net/*",
+    "https://*.aiv-delivery.net/*",
+    "https://*.amazonvideo.com/*",
+    "https://*.media-amazon.com/*",
+    "https://*.pv-cdn.net/*",
+    "https://dmqdd6hw24ucf.cloudfront.net/*",
+    "https://d25xi40x97liuc.cloudfront.net/*",
+    "https://d22qjgkvxw22r6.cloudfront.net/*",
+    "https://dfz2vhpi7dg50.cloudfront.net/*"
+  ],
+  "background": {
+    "service_worker": "src/background/worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Megaku · Ghi câu và gửi Anki"
+  },
+  "options_ui": {
+    "page": "src/options/index.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "record-dialogue": {
+      "suggested_key": { "default": "Ctrl+Shift+F" },
+      "description": "Bắt đầu hoặc kết thúc đoạn thoại gửi sang Anki"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      }
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/shared/vocabulary.js"
+      ],
+      "matches": [
+        "https://*.primevideo.com/*",
+        "https://www.amazon.co.jp/*",
+        "https://www.amazon.com/*"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.primevideo.com/*",
+        "https://www.amazon.co.jp/*",
+        "https://www.amazon.com/*"
+      ],
+      "js": [
+        "src/prime-video/episode-page.js",
+        "src/prime-video/playback-metadata.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.primevideo.com/*",
+        "https://www.amazon.co.jp/*",
+        "https://www.amazon.com/*"
+      ],
+      "js": [
+        "src/prime-video/episode-page.js",
+        "src/prime-video/subtitles.js",
+        "src/prime-video/track-picker.js",
+        "src/prime-video/content.js"
+      ],
+      "css": [
+        "src/prime-video/overlay.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

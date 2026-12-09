@@ -1,0 +1,154 @@
+html[data-megaku-subtitles] .atvwebplayersdk-captions-text {
+  opacity: 0 !important;
+}
+
+video[data-megaku-subtitles]::cue {
+  color: transparent !important;
+  background-color: transparent !important;
+  text-shadow: none !important;
+}
+
+.megaku-caption {
+  all: initial;
+  position: fixed;
+  z-index: 2147483645;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: var(--megaku-caption-width, 84vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font: 600 var(--caption-size, clamp(18px, 2.35vw, 27px))/1.45 var(--caption-font, system-ui), sans-serif;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 4px #000;
+}
+
+.megaku-caption[data-placement=panel] {
+  position: static;
+  display: block;
+  width: auto;
+  max-width: none;
+  transform: none;
+  text-align: left;
+  font-size: var(--caption-size, 17px);
+  line-height: 1.6;
+  text-shadow: none;
+}
+
+.megaku-caption > div {
+  min-width: 0;
+}
+
+.megaku-caption-text {
+  pointer-events: auto;
+  user-select: text;
+  cursor: text;
+  background: rgb(17 17 17 / var(--caption-bg, .85));
+  background: color-mix(in srgb, var(--caption-background-color, #111) calc(var(--caption-bg, .85) * 100%), transparent);
+  color: var(--caption-color, #fff);
+  padding: 0 8px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.megaku-caption[data-placement=panel] .megaku-caption-text {
+  background: transparent;
+  padding: 0;
+}
+
+.megaku-caption-handle {
+  all: initial;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 28px;
+  border: 1px solid #607a6d;
+  border-radius: 7px;
+  background: #17211e;
+  color: #d7e7dd;
+  opacity: .7;
+  font: 18px/1 system-ui, sans-serif;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.megaku-caption-handle:hover,
+.megaku-caption-handle:focus-visible,
+.megaku-caption:has(.megaku-caption-text:hover) .megaku-caption-handle {
+  opacity: 1;
+}
+
+.megaku-caption-handle:active {
+  cursor: grabbing;
+}
+
+.megaku-caption[hidden],
+.megaku-caption [hidden] {
+  display: none !important;
+}
+
+.megaku-caption-text :is(.new, .learning, .remembered) {
+  text-decoration-line: underline;
+  text-decoration-thickness: .10em;
+  text-underline-offset: .15em;
+}
+
+.megaku-caption-text .new { text-decoration-color: #ff646b; }
+.megaku-caption-text .learning { text-decoration-color: #ffd75b; }
+.megaku-caption-text .remembered { text-decoration-color: #63e79a; }
+
+.megaku-word-panel {
+  position: fixed;
+  z-index: 2147483646;
+  top: 76px;
+  left: 20px;
+  width: min(380px, calc(100vw - 40px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #607a6d;
+  border-radius: 10px;
+  background: #17211e;
+  color: #f4f7f5;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+.megaku-word-panel[hidden] {
+  display: none;
+}
+
+.megaku-word-panel>div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.megaku-word-panel button {
+  padding: 5px 9px;
+  border: 1px solid #607a6d;
+  border-radius: 8px;
+  background: #1d3029;
+  color: inherit;
+  cursor: pointer;
+}
+
+.megaku-word-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.megaku-word-list span {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #2b4b3d;
+}
