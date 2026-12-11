@@ -1,5 +1,6 @@
 import { exportVocabulary, mergeVocabularyRows, parseVocabulary, updateVocabularyStatus, validateVocabularyRows, vocabularyIndex, vocabularyLabels, vocabularyRowKey } from '../shared/vocabulary.js';
 import { captionDefaultsFile, writableVocabularyFolder } from '../shared/backup-folder.js';
+import { defaults as ankiDefaults } from '../shared/mining.js';
 import { recorder, useOffscreen } from './offscreen.js';
 
 const seedFile = 'megaku-20261209.json';
@@ -16,7 +17,7 @@ async function bundledJson(filename) {
 }
 
 async function seedLocalData() {
-  const stored = await chrome.storage.local.get(['vocabularyRows', 'knownWords', 'vocabulary', 'captionStyle', 'captionPlacement']);
+  const stored = await chrome.storage.local.get(['vocabularyRows', 'knownWords', 'vocabulary', 'captionStyle', 'captionPlacement', 'captionPosition', 'settings']);
   const updates = {};
   if (!stored.vocabularyRows) {
     const seed = await bundledJson(seedFile).then(validateVocabularyRows).catch(error => {
@@ -36,11 +37,23 @@ async function seedLocalData() {
     const rows = mergeVocabularyRows(seed, migrated);
     Object.assign(updates, { vocabularyRows: rows, vocabulary: parseVocabulary(rows) });
   }
-  const defaults = await bundledJson(captionDefaultsFile);
+  let defaults = await bundledJson(captionDefaultsFile);
+  try {
+    const folder = await writableVocabularyFolder();
+    const file = await folder.getFileHandle(captionDefaultsFile);
+    defaults = { ...defaults, ...JSON.parse(await (await file.getFile()).text()) };
+  } catch (error) {
+    console.warn('Megaku: Dùng cấu hình JSON đi kèm.', error);
+  }
+  updates.settings = { ...ankiDefaults, ...defaults.settings, ...stored.settings,
+    fields: { ...ankiDefaults.fields, ...defaults.settings?.fields, ...stored.settings?.fields } };
   if (Object.keys(defaults.captionStyle).some(key => !Object.hasOwn(stored.captionStyle ?? {}, key))) {
     updates.captionStyle = { ...defaults.captionStyle, ...stored.captionStyle };
   }
   if (stored.captionPlacement === undefined) updates.captionPlacement = defaults.captionPlacement;
+  if (stored.captionPosition === undefined && defaults.captionPosition !== undefined) {
+    updates.captionPosition = defaults.captionPosition;
+  }
   if (Object.keys(updates).length) await chrome.storage.local.set(updates);
 }
 
@@ -142,7 +155,7 @@ function localDate(now) {
 }
 
 function vocabularyFilename(date) {
-  return `megaku-word-${date}.json`;
+  return `megaku-${date}.json`;
 }
 
 async function synchronize(stored, exportFilename) {
@@ -151,22 +164,21 @@ async function synchronize(stored, exportFilename) {
       const today = vocabularyFilename(localDate(new Date()));
       const source = await recorder('read-vocabulary-file', { filename: today });
       const originalTokens = new Set(source.rows.map(vocabularyRowKey));
-      const legacy = !stored.vocabularySourceReady && source.filename === seedFile
+      const legacy = !stored.vocabularySourceReady && (!source.filename || source.filename === seedFile)
         ? stored.vocabularyRows : stored.vocabularyLegacyAdditions ?? [];
       const additions = legacy.filter(row => !originalTokens.has(vocabularyRowKey(row)));
       const pending = stored.vocabularyPending ?? [];
       let updated = source.rows;
-      let date = source.date;
+      const date = localDate(new Date());
       for (const change of pending) {
         const next = applyVocabularyChange(updated, change);
-        if (next !== updated && change.date > date) date = change.date;
         updated = next;
       }
-      const changed = updated !== source.rows && JSON.stringify(updated) !== JSON.stringify(source.rows);
       const rows = additions.length ? pending.reduce(applyVocabularyChange, [...source.rows, ...additions]) : updated;
+      const changed = !source.filename || JSON.stringify(rows) !== JSON.stringify(source.rows);
       if (changed) {
         await recorder('write-vocabulary-file', {
-          filename: vocabularyFilename(date), rows, source: { filename: source.filename, revision: source.revision }
+          filename: vocabularyFilename(date), rows, source: source.filename ? { filename: source.filename, revision: source.revision } : undefined
         });
       }
       const legacyAdditions = changed ? [] : additions;

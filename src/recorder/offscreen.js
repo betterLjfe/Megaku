@@ -40,7 +40,11 @@ async function readVocabularyFile(today) {
       break;
     }
   }
-  if (!file?.size) throw new Error('Không tìm thấy tệp từ vựng có ngày hợp lệ trong localstorage.');
+  if (!file?.size) {
+    const response = await fetch(chrome.runtime.getURL('localstorage/megaku-20261209.json'));
+    if (!response.ok) throw new Error('Cannot read bundled vocabulary');
+    return { filename: null, date: '', rows: validateVocabularyRows(await response.json()) };
+  }
   const text = await file.text();
   try {
     return { filename, date: filename.match(datedFile)[1], revision: await revision(text), rows: validateVocabularyRows(JSON.parse(text)) };
@@ -65,7 +69,7 @@ async function checkVocabularyWrite(folder, filename, source) {
 }
 
 async function writeVocabularyFile(filename, rows, source) {
-  if (!/^megaku-word(?:-\d{8})?\.json$/.test(filename)) throw new Error('Tên tệp từ vựng không hợp lệ.');
+  if (!datedFile.test(filename) && filename !== 'megaku-word.json') throw new Error('Tên tệp từ vựng không hợp lệ.');
   const folder = await writableVocabularyFolder();
   await checkVocabularyWrite(folder, filename, source);
   const file = await folder.getFileHandle(filename, { create: true });

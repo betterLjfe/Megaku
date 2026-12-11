@@ -17,6 +17,7 @@
   let segmenterLanguage;
   let segmenter;
   let vocabulary;
+  let annotationRevision = 0;
   let episodeCounts = null;
   let parsedTrack = new Map();
   let parseRequest = 0;
@@ -53,7 +54,9 @@
       #trackStatus { overflow-wrap: anywhere; }
       #episodeVocabulary { color: #d7e7dd; font-size: 13px; }
       input[type=number] { width: 72px; }
-      select { max-width: 100%; }
+      .panel { color-scheme: dark; accent-color: #9ac7bf; }
+      select { max-width: 100%; color: #eef4f2; background: #253330; border: 1px solid #70857e; border-radius: 6px; padding: 3px 6px; }
+      .panel :focus-visible { outline: 2px solid #a8d6cf; outline-offset: 2px; }
       #toggle { opacity: .45; padding: 4px 8px; }
       #toggle:hover, #toggle:focus-visible, #toggle[aria-expanded=true] { opacity: 1; }
       #toggle[data-needs-file=true] { opacity: 1; }
@@ -93,10 +96,11 @@
         <label>Độ đậm nền <input id="captionBackground" type="range" min="0" max="100" value="85"></label>
       </details>
       <slot name="caption"></slot>
-      <div><span class="new">Mới</span> · <span class="learning">Đang học</span> · <span class="remembered">Đã học</span></div>
-      <details><summary>Phím tắt từ vựng</summary>
-        Rê chuột lên từ trong phụ đề rồi bấm Ctrl+Z để đánh dấu đang học, Ctrl+X để đánh dấu đã học,
-        Ctrl+C để đánh dấu nhớ vĩnh viễn hoặc Ctrl+V để bỏ qua.
+      <details><summary>Phím tắt</summary>
+        <div>Ctrl + Z =&gt; <span class="learning">Vàng</span> (đang học)</div>
+        <div>Ctrl + X =&gt; <span class="remembered">Xanh lá</span> (đã học)</div>
+        <div>Ctrl + C =&gt; Nhớ vĩnh viễn</div>
+        <div>Ctrl + V =&gt; Bỏ qua</div>
       </details>
       <div id="episodeVocabulary" role="status" hidden></div>
       <button id="openVocabulary" type="button">Từ chưa gặp trong tập</button>
@@ -172,6 +176,7 @@
   }
 
   function renderEpisodeVocabulary() {
+    annotationRevision++;
     const previous = episodeCounts;
     const japanese = language.split('-')[0] === 'ja';
     episodeCounts = loadedTrack && vocabulary && (!japanese || parsedTrack.size)
@@ -179,7 +184,7 @@
       : null;
     episodeSummary.hidden = !episodeCounts && !analysisError;
     episodeSummary.textContent = episodeCounts?.total
-      ? `Chưa gặp ${formatCount.format(episodeCounts.newCount)}/${formatCount.format(episodeCounts.total)} dạng từ trong tập`
+      ? `Chưa gặp: ${formatCount.format(episodeCounts.newCount)}/${formatCount.format(episodeCounts.total)}`
       : episodeCounts ? 'Track phụ đề này không có từ để đối chiếu.' : analysisError;
     wordList.replaceChildren(...(episodeCounts?.newWords || []).map(word => {
       const item = document.createElement('span');
@@ -322,6 +327,15 @@
     return { left, top, width: Math.min(innerWidth, rect.right) - left, height: Math.min(innerHeight, rect.bottom) - top };
   }
 
+  function annotatedParts(text) {
+    if (!text || !vocabulary) return [{ segment: text, status: null }];
+    const japanese = language.split('-')[0] === 'ja';
+    const parsed = parsedTrack.get(text);
+    if (japanese && !parsed) return [{ segment: text, status: null }];
+    return Array.from(japanese ? yomitanWords(parsed, vocabulary)
+      : subtitleWords(text, vocabulary, new Intl.Segmenter(language, { granularity: 'word' })));
+  }
+
   function renderWords(text, captionLanguage = language) {
     if (!text) return document.createTextNode(text);
     const isJapanese = captionLanguage.split('-')[0] === 'ja';
@@ -433,8 +447,20 @@
     if (duration) toastTimer = setTimeout(() => { notice.hidden = true; }, duration);
   }
 
+  async function saveCaptionPreferences(preferences) {
+    try {
+      const reply = await chrome.runtime.sendMessage({
+        destination: 'background', type: 'save-caption-preferences', ...preferences
+      });
+      const error = reply?.error || reply?.value?.fileError;
+      if (error) console.warn('Megaku:', `Đã lưu cài đặt trong Chrome. Chưa ghi được JSON: ${error}`);
+    } catch (error) {
+      console.warn('Megaku:', error.message);
+    }
+  }
+
   function saveCaptionPosition() {
-    void chrome.storage.local.set({ captionPlacement: 'custom', captionPosition });
+    void saveCaptionPreferences({ captionPlacement: 'custom', captionPosition });
   }
 
   function playbackTitle() { return document.querySelector('meta[property="og:title"]')?.content || document.title; }
@@ -536,6 +562,8 @@
     try {
       const reply = await chrome.runtime.sendMessage({ destination: 'background', type: 'set-vocabulary-status', ...word, status });
       if (reply?.value?.count !== 1) throw new Error(reply?.error || 'Megaku chưa xác nhận thay đổi.');
+      if (!reply.value.fileSaved) console.warn('Megaku: JSON', reply.value.fileError);
+
     } catch (error) { console.warn('Megaku: Không lưu được từ vựng.', error.message); }
   }, true);
 
@@ -572,7 +600,7 @@
   loadCaptionStyle(stored.captionStyle ?? {});
   for (const input of [sizeInput, fontInput, colorInput, backgroundColorInput, backgroundInput]) {
     input.oninput = () => { applyCaptionStyle(); positionCaption(); };
-    input.onchange = () => { void chrome.storage.local.set({ captionStyle: applyCaptionStyle() }); };
+    input.onchange = () => { void saveCaptionPreferences({ captionStyle: applyCaptionStyle() }); };
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -580,8 +608,10 @@
     if (changes.captionStyle) { loadCaptionStyle(changes.captionStyle.newValue ?? {}); positionCaption(); }
   });
   toggle.onclick = () => { panel.hidden = !panel.hidden; refresh(); };
-  placement.onchange = () => { void chrome.storage.local.set({ captionPlacement: placement.value }); refresh(); };
-  annotate.onchange = () => { trackPicker.refreshList(); refresh(); };
+  placement.onchange = () => { void saveCaptionPreferences({ captionPlacement: placement.value }); refresh(); };
+  annotate.onchange = () => { annotationRevision++; trackPicker.refreshList(); refresh();
+    void chrome.runtime.sendMessage({ destination: 'options', type: 'subtitle-changed' }).catch(() => {});
+  };
   offset.oninput = () => refresh();
   shadow.querySelector('#openVocabulary').textContent = 'Mở Từ vựng';
   shadow.querySelector('#openVocabulary').onclick = async () => {
@@ -638,9 +668,13 @@
         case 'subtitle-state': {
           syncVideo();
           if (!activeVideo) return null;
-          return { revision: revision(), title: document.title, time: activeVideo.currentTime,
+          return { revision: revision(), annotationRevision, language, annotate: annotate.checked,
+            title: document.title, time: activeVideo.currentTime,
             offset: Number(offset.value) || 0, label: loadedTrack?.label || '', text: subtitle(activeVideo)?.text || '',
-            status: trackPicker.getStatus(), cues: message.revision === revision() ? undefined : loadedTrack?.cues || [] };
+            status: trackPicker.getStatus(),
+            parts: annotatedParts(subtitle(activeVideo)?.text || ''),
+            cues: message.revision === revision() && message.annotationRevision === annotationRevision
+              ? undefined : (loadedTrack?.cues || []).map(cue => ({ ...cue, parts: annotatedParts(cue.text) })) };
         }
         case 'subtitle-jump': {
           const cue = loadedTrack?.cues[message.index];

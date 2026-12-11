@@ -1,3 +1,4 @@
+import { savePreferences, saveSettings } from '../shared/settings.js';
 import { anki, ankiConfiguration, sendNote } from './anki-client.js';
 import { downloadSubtitles } from './subtitle-download.js';
 import { importVocabulary, initializeLocalData, registerVocabularySync, setVocabularyStatus, syncVocabularyFile } from './local-data.js';
@@ -6,6 +7,7 @@ import { captureRange, defaults, draftKey, recordingMode } from '../shared/minin
 import { miningTarget, normalizeWord, subtitleWords, vocabularyIndex, yomitanWords } from '../shared/vocabulary.js';
 
 const optionsUrl = chrome.runtime.getURL(chrome.runtime.getManifest().options_ui.page);
+const folderSetupUrl = chrome.runtime.getURL('src/options/folder-setup.html');
 const primePage = /^https:\/\/(?:[\w.-]+\.)?primevideo\.com\/|^https:\/\/www\.amazon\.(?:co\.jp|com)\//;
 
 let recording = false;
@@ -67,7 +69,7 @@ async function currentEpisodeVocabulary(optionsTab) {
   return null;
 }
 
-async function subtitlePlayer(optionsTab, knownTabId, revision) {
+async function subtitlePlayer(optionsTab, knownTabId, revision, annotationRevision) {
   if (!optionsTab) return null;
   const tabs = await chrome.tabs.query({});
   const candidates = tabs.filter(tab => tab.id && tab.id !== optionsTab.id && !tab.discarded &&
@@ -77,7 +79,8 @@ async function subtitlePlayer(optionsTab, knownTabId, revision) {
     Math.abs(left.index - optionsTab.index) - Math.abs(right.index - optionsTab.index));
   for (const tab of candidates) {
     const state = await player(tab.id, 'subtitle-state', {
-      revision: tab.id === knownTabId ? revision : undefined
+      revision: tab.id === knownTabId ? revision : undefined,
+      annotationRevision: tab.id === knownTabId ? annotationRevision : undefined
     }).catch(() => null);
     if (state) return { tab, state };
   }
@@ -93,6 +96,11 @@ async function openApp(windowId, view) {
 }
 
 registerVocabularySync();
+chrome.runtime.onInstalled.addListener(details => {
+  if (details.reason === 'install') {
+    void chrome.tabs.create({ url: folderSetupUrl, active: true }).catch(error => console.error('Megaku: Setup', error));
+  }
+});
 
 async function record(tabId, snapshot, session) {
   const { start, duration } = captureRange(snapshot.time, snapshot.cue, snapshot.rate);
@@ -274,7 +282,10 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id === chrome.runtime.id && sender.tab && sender.frameId === 0 && primePage.test(sender.url || '') &&
       message.destination === 'background') {
-    const operation = message.type === 'download-subtitles' ? downloadSubtitles(message.url)
+    const operation = message.type === 'save-caption-preferences'
+      ? savePreferences(Object.fromEntries(['captionStyle', 'captionPlacement', 'captionPosition']
+        .filter(key => Object.hasOwn(message, key)).map(key => [key, message[key]])))
+      : message.type === 'download-subtitles' ? downloadSubtitles(message.url)
       : message.type === 'tokenize-subtitles' ? tokenizeSubtitles(message.texts)
       : message.type === 'open-vocabulary' ? openApp(sender.tab.windowId, 'vocabulary')
       : message.type === 'open-subtitles' ? openApp(sender.tab.windowId, 'subtitles')
@@ -284,6 +295,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       operation.then(value => respond({ value }), error => respond({ error: error.message }));
       return true;
     }
+  }
+  if (sender.id === chrome.runtime.id && sender.url?.split('#')[0] === folderSetupUrl &&
+      message.destination === 'background' &&
+      ['sync-vocabulary-file', 'sync-preferences-file'].includes(message.type)) {
+    const operation = message.type === 'sync-vocabulary-file' ? syncVocabularyFile() : savePreferences({});
+    operation.then(value => respond({ value }), error => respond({ error: error.message }));
+    return true;
   }
   if (sender.id !== chrome.runtime.id || sender.url?.split('#')[0] !== optionsUrl || message.destination !== 'background') return;
   (async () => {
@@ -297,9 +315,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if (!optionsTab || (optionsTab.url && optionsTab.url.split('#')[0] !== optionsUrl)) {
         throw new Error('Không xác định được cửa sổ Megaku.');
       }
-      const current = await subtitlePlayer(optionsTab, message.tabId, message.revision);
+      const current = await subtitlePlayer(optionsTab, message.tabId, message.revision, message.annotationRevision);
       if (!current) return null;
-      if (message.tabId === current.tab.id && message.revision === current.state.revision) delete current.state.cues;
+      if (message.tabId === current.tab.id && message.revision === current.state.revision &&
+          message.annotationRevision === current.state.annotationRevision) delete current.state.cues;
       return { ...current.state, tabId: current.tab.id };
     }
     if (message.type === 'subtitle-jump') {
@@ -309,6 +328,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       }
       return player(message.tabId, 'subtitle-jump', { revision: message.revision, index: message.index });
     }
+    if (message.type === 'sync-preferences-file') return savePreferences({});
+    if (message.type === 'save-caption-preferences') return savePreferences({ captionStyle: message.captionStyle });
+    if (message.type === 'save-settings') return saveSettings(message.settings);
     if (message.type === 'connect') return ankiConfiguration({ apiKey: message.apiKey });
     if (message.type === 'fields') return anki('modelFieldNames', { modelName: message.model }, { apiKey: message.apiKey });
     const key = draftKey(message.id);

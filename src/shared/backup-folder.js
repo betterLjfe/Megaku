@@ -1,15 +1,8 @@
 export const vocabularyFolderPath = 'C:\\Users\\Vanni\\Desktop\\source\\Megaku\\localstorage';
-export const captionDefaultsFile = 'megaku-caption-defaults.json';
+export const captionDefaultsFile = 'megaku-defaults-all.json';
 
 export async function isVocabularyFolder(folder) {
-  if (folder?.name.toLowerCase() !== 'localstorage') return false;
-  try {
-    await folder.getFileHandle(captionDefaultsFile);
-    return true;
-  } catch (error) {
-    if (error.name === 'NotFoundError') return false;
-    throw error;
-  }
+  return Boolean(folder && typeof folder.getFileHandle === 'function');
 }
 
 export function backupFolder(folder) {

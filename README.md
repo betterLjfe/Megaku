@@ -91,7 +91,7 @@ Trong bảng **CC**, chọn **Vị trí phụ đề** để đặt chữ ở mé
 
 Kéo nút **⠿** cạnh câu phụ đề để đặt chữ ở vị trí bất kỳ trong khung phim. Megaku lưu vị trí cho lần xem sau. Với Yomitan đã cài từ điển, giữ phím quét của Yomitan (mặc định là **Shift**) và rê chuột trực tiếp lên chữ phụ đề trên trang Prime.
 
-Mở **Giao diện phụ đề** để chỉnh cỡ chữ, font, màu chữ, màu nền và độ đậm nền trên phim. Giá trị mặc định nằm trong `localstorage/megaku-caption-defaults.json`. Megaku lưu chỉnh sửa trong Chrome. **Danh sách câu phụ đề** dùng cùng màu gạch chân với phụ đề đang phát. Sau khi nạp tệp, bấm **Xuất SRT** để tải toàn bộ phụ đề với độ trễ đã chỉnh. SRT chứa văn bản và mốc thời gian, còn màu từ vựng hiển thị trong Megaku.
+Mở **Giao diện phụ đề** để chỉnh cỡ chữ, font, màu chữ, màu nền và độ đậm nền trên phim. Giá trị mặc định nằm trong `localstorage/megaku-defaults-all.json`. Megaku lưu chỉnh sửa trong Chrome. **Danh sách câu phụ đề** dùng cùng màu gạch chân với phụ đề đang phát. Sau khi nạp tệp, bấm **Xuất SRT** để tải toàn bộ phụ đề với độ trễ đã chỉnh. SRT chứa văn bản và mốc thời gian, còn màu từ vựng hiển thị trong Megaku.
 
 Để thay tệp đang dùng, mở **CC → Nạp tệp phụ đề**. Với tệp có mốc lệch sẵn, chỉnh **Độ trễ**. Giá trị dương làm phụ đề xuất hiện muộn hơn.
 
@@ -110,7 +110,7 @@ Rê chuột lên một từ trong phụ đề Megaku hoặc danh sách câu củ
 
 Khi đánh dấu từ trên phim, bạn có thể xem trạng thái qua màu gạch chân. Megaku ghi thời điểm UTC, từ, trạng thái và kết quả lưu của 200 lần đánh dấu gần nhất vào `localstorage/megaku-vocabulary.log`. Khi thiếu quyền ghi thư mục, Megaku giữ nhật ký trong Chrome và ghi ra file khi đồng bộ lại sau khi được cấp quyền. Thao tác đánh dấu từ chạy âm thầm. Thông báo kết quả gửi Anki vẫn hiện sau khi ghi câu hoặc đoạn thoại.
 
-Trong **Từ vựng → Chọn thư mục localstorage**, chọn `C:\Users\Vanni\Desktop\source\Megaku\localstorage` và cấp quyền ghi. Megaku dùng file từ vựng theo ngày gần nhất làm nguồn, kể cả mẫu tên cũ `megaku-YYYYMMDD.json`. Khi bạn thêm từ hoặc thay đổi dữ liệu từ vựng lần đầu trong một ngày mới, Megaku tạo `megaku-word-YYYYMMDD.json` với ngày thao tác và giữ file trước đó làm bản sao.
+Trong **Từ vựng → Chọn thư mục localstorage**, chọn `C:\Users\Vanni\Desktop\source\Megaku\localstorage` và cấp quyền ghi. Megaku dùng file từ vựng theo ngày gần nhất làm nguồn, kể cả mẫu tên cũ `megaku-YYYYMMDD.json`. Khi bạn thêm từ hoặc thay đổi dữ liệu từ vựng lần đầu trong một ngày mới, Megaku tạo `megaku-YYYYMMDD.json` với ngày thao tác và giữ file trước đó làm bản sao.
 
 Megaku thử ghi JSON ngay khi thêm từ, đổi trạng thái hoặc nhập từ vựng, nếu đã có quyền truy cập thư mục. Megaku cũng đọc lại JSON khi mở Chrome, khi nạp tiện ích, khi khởi tạo tab phim hoặc trang Options và theo lịch mỗi 5 phút khi Chrome đang chạy. Lịch định kỳ đọc lại JSON và xử lý thao tác đang chờ. Bạn có thể sửa trực tiếp file gần nhất. Các lần thay đổi trong cùng ngày được ghi vào file của ngày đó.
 
@@ -207,13 +207,13 @@ flowchart LR
 
 - Script `playback-metadata.js` chạy trong ngữ cảnh trang Prime để lấy danh sách track từ phản hồi phát video mà Prime đang dùng. `track-picker.js` nhận metadata, ưu tiên mã ngôn ngữ trùng hoàn toàn rồi đến cùng mã gốc. Service worker tải tệp từ các máy chủ phụ đề được khai báo. Tệp nạp thủ công đi thẳng vào bộ đọc phụ đề trong tab.
 - `subtitles.js` chuyển SRT, WebVTT và TTML/DFXP thành danh sách `{ start, end, text }` theo giây. Megaku dùng `video.currentTime` để chọn câu, với một text track ẩn báo khi video đi qua mốc phụ đề. Độ trễ dương dời cả mốc bắt đầu và kết thúc về sau. Nút **Xuất SRT** cũng dùng độ trễ đó.
-- Mỗi phiên track có mã phiên bản để trang **Phụ đề** biết khi nào cần tải lại danh sách. Khi đổi tập, nguồn video hoặc track, Megaku gỡ trạng thái cũ và bỏ kết quả tải của yêu cầu đã hết hiệu lực. Lớp chữ trên phim nằm trong DOM để Yomitan có thể tra chữ trực tiếp. Cỡ chữ, font, màu và vị trí được nạp từ tệp mặc định khi cần, rồi lưu lựa chọn người dùng trong Chrome. [Mã nguồn phụ đề](src/prime-video/) · [Cấu hình mặc định](localstorage/megaku-caption-defaults.json)
+- Mỗi phiên track có mã phiên bản để trang **Phụ đề** biết khi nào cần tải lại danh sách. Khi đổi tập, nguồn video hoặc track, Megaku gỡ trạng thái cũ và bỏ kết quả tải của yêu cầu đã hết hiệu lực. Lớp chữ trên phim nằm trong DOM để Yomitan có thể tra chữ trực tiếp. Cỡ chữ, font, màu và vị trí được nạp từ tệp mặc định khi cần, rồi lưu lựa chọn người dùng trong Chrome. [Mã nguồn phụ đề](src/prime-video/) · [Cấu hình mặc định](localstorage/megaku-defaults-all.json)
 
 ### Kho đang dùng và file JSON theo ngày
 
 | Nơi lưu | Dữ liệu và vai trò |
 | --- | --- |
-| `localstorage/megaku-word-YYYYMMDD.json` | Nguồn từ vựng chính theo mẫu asbplayer. Megaku đọc file có ngày gần nhất và tạo file ngày mới khi có thay đổi |
+| `localstorage/megaku-YYYYMMDD.json` | Nguồn từ vựng chính theo mẫu asbplayer. Megaku đọc file có ngày gần nhất và tạo file ngày mới khi có thay đổi |
 | `chrome.storage.local` → `vocabularyRows` và `vocabulary` | Bản đệm của danh sách và chỉ mục đã chuẩn hóa, dùng để tra trạng thái nhanh |
 | `chrome.storage.local` → `vocabularyPending` | Các thao tác đang chờ ghi ra JSON, giữ lại khi file hoặc quyền ghi tạm thời gặp lỗi |
 | `localstorage/megaku-vocabulary.log` | Nhật ký của tối đa 200 lần đánh dấu từ gần nhất |

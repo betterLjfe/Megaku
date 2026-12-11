@@ -1,5 +1,4 @@
 import { normalizeWord, vocabularyIndex, vocabularyLabels as labels } from '../shared/vocabulary.js';
-import { backupFolder, isVocabularyFolder, vocabularyFolderPath } from '../shared/backup-folder.js';
 
 const formatCount = new Intl.NumberFormat('vi-VN');
 const pageSize = 48;
@@ -8,10 +7,6 @@ export function setupVocabularyPanel(stored, request) {
   const input = document.getElementById('words');
   const exportButton = document.getElementById('exportWords');
   const status = document.getElementById('wordStatus');
-  const folderButton = document.getElementById('backupFolder');
-  const renewButton = document.getElementById('renewBackupAccess');
-  const backupStatus = document.getElementById('backupStatus');
-  backupStatus.textContent = `Thư mục ghi JSON của Megaku là ${vocabularyFolderPath}.`;
   const chart = document.getElementById('wordChart');
   const total = document.getElementById('wordTotal');
   const episodeNote = document.getElementById('episodeWordStatus');
@@ -126,54 +121,6 @@ export function setupVocabularyPanel(stored, request) {
     }
   };
 
-  async function syncFolder(folder) {
-    const { fileSaved, fileError } = await request('sync-vocabulary-file');
-    backupStatus.textContent = fileSaved
-      ? `Đã đồng bộ với JSON trong ${vocabularyFolderPath}.`
-      : `Chưa ghi được JSON. ${fileError}`;
-    renewButton.hidden = await folder.queryPermission({ mode: 'readwrite' }) === 'granted';
-  }
-
-  folderButton.hidden = typeof window.showDirectoryPicker !== 'function';
-  if (!folderButton.hidden) {
-    let selectedFolder;
-    void backupFolder().then(async folder => {
-      if (!folder) return;
-      selectedFolder = folder;
-      const writable = await folder.queryPermission({ mode: 'readwrite' }) === 'granted';
-      renewButton.hidden = writable;
-      if (!writable) {
-        backupStatus.textContent = `Cấp lại quyền ghi cho ${vocabularyFolderPath}.`;
-        return;
-      }
-      backupStatus.textContent = await isVocabularyFolder(folder)
-        ? `Megaku ghi JSON vào ${vocabularyFolderPath}.`
-        : `Chọn đúng thư mục ${vocabularyFolderPath}.`;
-    }).catch(error => { backupStatus.textContent = error.message; });
-    folderButton.onclick = async () => {
-      try {
-        const folder = await window.showDirectoryPicker({ mode: 'readwrite', id: 'megaku-vocabulary', startIn: 'desktop' });
-        if (!await isVocabularyFolder(folder)) throw new Error(`Chọn đúng thư mục ${vocabularyFolderPath}.`);
-        await backupFolder(folder);
-        selectedFolder = folder;
-        await syncFolder(folder);
-      } catch (error) {
-        if (error.name !== 'AbortError') backupStatus.textContent = error.message;
-      }
-    };
-    renewButton.onclick = async () => {
-      const folder = selectedFolder;
-      if (!folder) return;
-      try {
-        const permission = await folder.requestPermission({ mode: 'readwrite' });
-        if (permission === 'granted') await syncFolder(folder);
-        else backupStatus.textContent = `Chrome chưa cấp quyền ghi vào ${folder.name}.`;
-      } catch (error) {
-        backupStatus.textContent = error.message;
-      }
-    };
-  }
-
   search.oninput = () => { page = 0; renderList(); };
   previous.onclick = () => { page--; renderList(); };
   next.onclick = () => { page++; renderList(); };
@@ -182,7 +129,7 @@ export function setupVocabularyPanel(stored, request) {
     try {
       const { fileSaved, fileError } = await request('export-vocabulary-file');
       status.textContent = fileSaved
-        ? `Đã ghi megaku-word.json vào ${vocabularyFolderPath}.`
+        ? `Đã ghi megaku-word.json vào thư mục đã chọn.`
         : `Chưa xuất được JSON. ${fileError}`;
     } catch (error) {
       status.textContent = error.message;

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Megaku</title>
   <link rel="stylesheet" href="options.css">
+  <script type="module" src="folder-access-entry.js"></script>
   <script type="module" src="options.js"></script>
 </head>
 <body>
@@ -19,8 +20,28 @@
       </nav>
     </aside>
     <main>
+    <section id="folderSetup" aria-labelledby="folderSetupTitle" hidden>
+      <h2 id="folderSetupTitle">C&#7845;p quy&#7873;n l&#432;u JSON</h2>
+      <p>Ch&#7885;n <strong>th&#432; m&#7909;c mu&#7889;n l&#432;u</strong> v&#224; cho ph&#233;p ghi &#273;&#7875; Megaku t&#7921; l&#432;u t&#7915; v&#7921;ng, c&#224;i &#273;&#7863;t Anki v&#224; ki&#7875;u ph&#7909; &#273;&#7873;.</p>
+      <p><code id="folderSetupPath"></code></p>
+      <button id="grantFolderAccess" type="button" class="primary">Ch&#7885;n th&#432; m&#7909;c v&#224; c&#7845;p quy&#7873;n ghi</button>
+      <p><a href="folder-setup.html">M&#7903; trang c&#7845;p quy&#7873;n ri&#234;ng</a></p>
+      <p id="folderSetupStatus" role="status"></p>
+    </section>
     <section data-view="settings" aria-labelledby="settingsTitle" hidden>
       <h2 id="settingsTitle">Cài đặt</h2>
+      <form id="captionSettings">
+        <h3>Giao diện phụ đề</h3>
+        <div class="grid">
+          <label>Cỡ chữ (px)<input name="size" type="number" min="12" max="60" placeholder="Tự động"></label>
+          <label>Font<select name="font"><option value="system-ui">Hệ thống</option><option value="sans-serif">Sans-serif</option><option value="serif">Serif</option><option value="monospace">Monospace</option></select></label>
+          <label>Màu chữ<input name="color" type="color"></label>
+          <label>Màu nền<input name="backgroundColor" type="color"></label>
+          <label>Độ đậm nền (%)<input name="background" type="number" min="0" max="100" required></label>
+        </div>
+        <button type="submit" class="primary">Lưu giao diện phụ đề</button>
+        <p id="captionStatus" role="status"></p>
+      </form>
       <p>Kết nối Anki Desktop qua AnkiConnect và chọn các trường trên bộ thẻ đang dùng.</p>
       <form id="settings">
         <div class="row">
@@ -51,12 +72,12 @@
             <label for="words">Nhập tệp JSON</label>
           </div>
           <button id="exportWords" type="button" disabled>Xuất JSON kiểu asbplayer</button>
-          <button id="backupFolder" type="button">Chọn thư mục localstorage</button>
+          <button id="backupFolder" type="button">Chọn thư mục lưu JSON</button>
           <button id="renewBackupAccess" type="button" hidden>Cấp lại quyền ghi</button>
         </div>
       </div>
       <p id="wordStatus" role="status"></p>
-      <p id="backupStatus" role="status">Chọn thư mục localstorage để cập nhật JSON ngay khi kho từ thay đổi.</p>
+      <p id="backupStatus" role="status">Chọn thư mục lưu JSON để cập nhật JSON ngay khi kho từ thay đổi.</p>
       <figure class="word-chart">
         <figcaption id="wordTotal"></figcaption>
         <ul id="wordChart"></ul>

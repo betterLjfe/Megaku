@@ -41,6 +41,20 @@ function formatSubtitleTime(seconds) {
   return hours ? `${hours}:${parts.join(':')}` : parts.join(':');
 }
 
+function renderSubtitleWords(element, text, parts, state) {
+  element.lang = state.language || 'ja';
+  if (!parts || state.annotate === false) {
+    element.textContent = text;
+    return;
+  }
+  element.replaceChildren(...parts.map(({ segment, status }) => {
+    const word = document.createElement('span');
+    word.textContent = segment;
+    if (['new', 'learning', 'remembered'].includes(status)) word.className = `subtitle-word ${status}`;
+    return word;
+  }));
+}
+
 function showSubtitleTrack(state) {
   subtitleActive = [];
   subtitleRows = state.cues.map((cue, index) => {
@@ -50,7 +64,7 @@ function showSubtitleTrack(state) {
     const text = document.createElement('span');
     button.type = 'button';
     time.textContent = formatSubtitleTime(cue.start + state.offset);
-    text.textContent = cue.text;
+    renderSubtitleWords(text, cue.text, cue.parts, state);
     button.append(time, text);
     button.onclick = async () => {
       try {
@@ -112,7 +126,8 @@ async function updateSubtitles() {
   subtitleLoading = true;
   try {
     const state = await request('subtitle-state', {
-      tabId: subtitleState?.tabId, revision: subtitleState?.revision
+      tabId: subtitleState?.tabId, revision: subtitleState?.revision,
+      annotationRevision: subtitleState?.annotationRevision
     });
     if (!state) {
       resetSubtitles('Mở hoặc tải lại tab Prime Video rồi phát tập phim để xem phụ đề.');
@@ -122,9 +137,12 @@ async function updateSubtitles() {
     else if (subtitleState?.offset !== state.offset) {
       for (const row of subtitleRows) row.time.textContent = formatSubtitleTime(row.cue.start + state.offset);
     }
-    subtitleState = state;
     const text = state.text || '';
-    setSubtitleText(subtitleNow, text);
+    if (subtitleState?.text !== text || subtitleState?.annotationRevision !== state.annotationRevision ||
+        subtitleState?.tabId !== state.tabId || subtitleState?.revision !== state.revision) {
+      renderSubtitleWords(subtitleNow, text, state.parts, state);
+    }
+    subtitleState = state;
     subtitleNow.hidden = !subtitleRows.length;
     subtitleFollowLabel.hidden = !subtitleRows.length;
     setSubtitleText(subtitleStatus, subtitleRows.length
@@ -154,7 +172,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
 });
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.id === chrome.runtime.id && message.destination === 'options' &&
-      message.type === 'subtitle-changed') void updateSubtitles();
+      ['subtitle-changed', 'episode-vocabulary-changed'].includes(message.type)) void updateSubtitles();
 });
 void updateSubtitles();
 
@@ -222,6 +240,7 @@ get('connect').onclick = () => withConnectionStatus(async () => {
 
 get('model').onchange = () => withConnectionStatus(async () => {
   await loadFields({}, null);
+  get('settings').requestSubmit();
   return 'Đã tải các trường của note type.';
 }, get('model'));
 
@@ -234,12 +253,18 @@ get('settings').onsubmit = async event => {
     return;
   }
   try {
-    await chrome.storage.local.set({ settings });
-    connectionStatus.textContent = 'Đã lưu cài đặt.';
+    const result = await request('save-settings', { settings });
+    connectionStatus.textContent = result.fileError
+      ? `Đã lưu trong Chrome. Chưa ghi được JSON: ${result.fileError}`
+      : 'Đã lưu trong Chrome và megaku-defaults-all.json.';
   } catch (error) {
     connectionStatus.textContent = error.message;
   }
 };
+
+get('settings').addEventListener('change', event => {
+  if (event.target.id !== 'model') get('settings').requestSubmit();
+});
 
 function renderDraft(draft) {
   let card = renderedDrafts.get(draft.id);
@@ -287,8 +312,37 @@ function renderDraft(draft) {
   return card;
 }
 
+const captionForm = get('captionSettings');
+function showCaptionSettings(style = {}) {
+  const fields = captionForm.elements;
+  fields.size.value = style.size ?? '';
+  fields.font.value = style.font ?? 'system-ui';
+  fields.color.value = style.color ?? '#ffffff';
+  fields.backgroundColor.value = style.backgroundColor ?? '#111111';
+  fields.background.value = style.background ?? 85;
+}
+
+captionForm.onsubmit = async event => {
+  event.preventDefault();
+  const fields = captionForm.elements;
+  const captionStyle = {
+    size: fields.size.value === '' ? null : fields.size.valueAsNumber,
+    font: fields.font.value, color: fields.color.value,
+    backgroundColor: fields.backgroundColor.value, background: fields.background.valueAsNumber
+  };
+  const status = get('captionStatus');
+  try {
+    const result = await request('save-caption-preferences', { captionStyle });
+    status.textContent = result.fileSaved ? 'Đã lưu giao diện phụ đề và cập nhật megaku-defaults-all.json.'
+      : `Đã lưu giao diện trong trình duyệt. Chưa ghi được JSON: ${result.fileError}`;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+};
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
+  if (changes.captionStyle) showCaptionSettings(changes.captionStyle.newValue);
   for (const [key, change] of Object.entries(changes)) {
     if (!key.startsWith('draft:')) continue;
     if (change.newValue) {
@@ -305,6 +359,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 await request('initialize-local-data').catch(error => { get('wordStatus').textContent = error.message; });
 const stored = await chrome.storage.local.get();
+showCaptionSettings(stored.captionStyle);
 const settings = { ...defaults, ...stored.settings, fields: { ...defaults.fields, ...stored.settings?.fields } };
 fill(get('deck'), [settings.deck], settings.deck);
 fill(get('model'), [settings.model], settings.model);
