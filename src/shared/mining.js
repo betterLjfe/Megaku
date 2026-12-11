@@ -10,10 +10,24 @@ const html = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char])).replace(/\r?\n/g, '<br>');
 
+const wordStyles = new Map([
+  ['new', 'text-decoration:underline #ff646b;text-decoration-thickness:.1em;text-underline-offset:.15em'],
+  ['learning', 'color:#997000'],
+  ['remembered', 'color:#247446']
+]);
+
+function sentenceHtml({ sentence, sentenceParts }) {
+  if (!Array.isArray(sentenceParts) || sentenceParts.map(part => part.segment).join('') !== sentence) return html(sentence);
+  return sentenceParts.map(({ segment, status }) => {
+    const style = wordStyles.get(status);
+    return style ? `<span style="${style}">${html(segment)}</span>` : html(segment);
+  }).join('');
+}
+
 export function buildFields(names, mapping, draft, { audio, image }) {
   const fields = Object.fromEntries(names.map(name => [name, '']));
   const parts = {
-    sentence: html(draft.sentence),
+    sentence: sentenceHtml(draft),
     target: html(draft.target || ''),
     media: audio ? `[sound:${html(audio)}]` : '',
     image: image ? `<img src="${html(image)}">` : '',

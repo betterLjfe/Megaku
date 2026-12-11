@@ -6,7 +6,6 @@ import { recorder, useOffscreen } from './offscreen.js';
 const seedFile = 'megaku-20261209.json';
 const backupAlarm = 'daily-vocabulary-backup';
 const refreshInterval = 5 * 60_000;
-const vocabularyLogLimit = 200;
 let initialization;
 let vocabularyWrites = Promise.resolve();
 
@@ -71,7 +70,6 @@ async function syncVocabularyLog(selection, message) {
     const label = vocabularyLabels[selection.status] ?? selection.status;
     const line = `${new Date().toISOString()}  ${selection.surface} · ${label}. ${message}`;
     vocabularyLog.push(line.replace(/[\r\n]+/g, ' '));
-    vocabularyLog.splice(0, Math.max(0, vocabularyLog.length - vocabularyLogLimit));
     await chrome.storage.local.set({ vocabularyLog, vocabularyLogPending: true });
   }
   const folder = await writableVocabularyFolder();

@@ -14,6 +14,7 @@
       <header><h1>Megaku</h1><p>Prime Video → Anki</p></header>
       <nav aria-label="Megaku">
         <a href="#vocabulary" aria-current="page">Từ vựng</a>
+        <a href="#journal">Nhật ký</a>
         <a href="#subtitles">Phụ đề</a>
         <a href="#drafts">Bản nháp</a>
         <a href="#settings">Cài đặt</a>
@@ -96,6 +97,17 @@
         </div>
       </div>
     </section>
+    <section data-view="journal" aria-labelledby="journalTitle" hidden>
+      <h2 id="journalTitle">Nhật ký từ vựng</h2>
+      <label>Chọn ngày <input type="date" id="journalDate"></label>
+      <h3 id="journalDay"></h3>
+      <div class="journal-grid">
+        <table aria-labelledby="journalDay">
+          <thead><tr><th>Ngày giờ</th><th>Từ</th><th>Trạng thái</th><th>Kết quả lưu</th></tr></thead>
+          <tbody id="vocabularyLog"></tbody>
+        </table>
+      </div>
+    </section>
     <section data-view="subtitles" id="subtitles" aria-labelledby="subtitlesTitle" hidden>
       <div class="view-header">
         <h2 id="subtitlesTitle">Phụ đề đang phát</h2>
@@ -117,7 +129,7 @@
       <div class="draft-title"></div>
       <p class="draft-error"></p>
       <label>Câu phụ đề<textarea rows="3" required></textarea></label>
-      <label>Từ cần học<input type="text"></label>
+      <label>Từ cần học<textarea name="target" rows="3"></textarea></label>
       <div class="row">
         <button class="primary send" type="button">Gửi sang Anki</button>
         <button class="discard" type="button">Xóa bản nháp</button>

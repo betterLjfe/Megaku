@@ -406,6 +406,8 @@
       title: playbackTitle(),
       url: location.href, time: element.currentTime, rate: element.playbackRate, language,
       sentence: cue?.text || '',
+      annotate: annotate.checked,
+      sentenceParts: cue && annotate.checked ? annotatedParts(cue.text) : undefined,
       target: parsedTrack.has(cue?.text)
         ? yomitanWords(parsedTrack.get(cue.text), vocabulary).find(part => part.status === 'new' || part.status === 'learning')?.segment || ''
         : undefined,
@@ -656,7 +658,8 @@
           const first = loadedTrack?.cues.findIndex(cue => cue.end + delay > state.time) ?? -1;
           if (first < 0) throw new Error('Cần track phụ đề còn câu thoại để ghi.');
           const cues = loadedTrack.cues.slice(first, first + 10).map(cue => ({
-            start: Math.max(0, cue.start + delay), end: cue.end + delay, text: cue.text, parsed: parsedTrack.get(cue.text)
+            start: Math.max(0, cue.start + delay), end: cue.end + delay, text: cue.text, parsed: parsedTrack.get(cue.text),
+            sentenceParts: annotate.checked ? annotatedParts(cue.text) : undefined
           }));
           const next = loadedTrack.cues[first + cues.length];
           return { ...state, cues, time: cues[0].start, sentence: cues[0].text,

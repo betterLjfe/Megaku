@@ -191,15 +191,18 @@ async function dialogueTargets(lines, language, vocabulary) {
     if (missing.some(line => !line.parsed)) throw new Error('Yomitan trả thiếu kết quả cho đoạn thoại.');
   }
   const targets = new Map();
+  const sentenceParts = [];
   for (const line of lines) {
+    if (sentenceParts.length) sentenceParts.push({ segment: '\n' });
     const parts = japanese ? yomitanWords(line.parsed, vocabulary) : subtitleWords(line.text, vocabulary, segmenter);
     for (const part of parts) {
+      sentenceParts.push({ segment: part.segment, status: part.status });
       if (part.status !== 'new' && part.status !== 'learning') continue;
       const word = part.forms?.find(form => vocabulary.words.has(normalizeWord(form))) ?? part.forms?.[0] ?? part.segment;
       targets.set(normalizeWord(word), word);
     }
   }
-  return [...targets.values()].join('\n');
+  return { target: [...targets.values()].join('\n'), sentenceParts };
 }
 
 async function capture(tab, session) {
@@ -221,6 +224,7 @@ async function capture(tab, session) {
       ? '' : miningTarget(snapshot.sentence, vocabularyIndex([], vocabulary), snapshot.language || settings.language));
     draft = {
       id: crypto.randomUUID(), created: Date.now(), sentence: snapshot.sentence, target,
+      sentenceParts: snapshot.sentenceParts,
       title: snapshot.title, url: snapshot.url, timestamp: timestamp(snapshot.time)
     };
     activeDraft = draft.id;
@@ -237,9 +241,14 @@ async function capture(tab, session) {
     if (session) {
       const lines = session.lines?.length ? session.lines : snapshot.cues.slice(0, 1);
       draft.sentence = lines.map(line => line.text).join('\n');
+      draft.sentenceParts = lines.flatMap((line, index) => [
+        ...(index ? [{ segment: '\n' }] : []), ...(line.sentenceParts ?? [{ segment: line.text }])
+      ]);
       draft.target = '';
       await save(draft);
-      draft.target = await dialogueTargets(lines, snapshot.language, vocabularyIndex([], vocabulary));
+      const dialogue = await dialogueTargets(lines, snapshot.language, vocabularyIndex([], vocabulary));
+      draft.target = dialogue.target;
+      if (snapshot.annotate) draft.sentenceParts = dialogue.sentenceParts;
       await save(draft);
       if (!draft.media || !draft.image) throw new Error(draft.mediaError || 'Thiếu âm thanh hoặc ảnh của đoạn thoại.');
       if (draft.target && !settings.fields.target) throw new Error('Chọn trường Từ cần học trong cài đặt Megaku rồi gửi lại bản nháp.');

@@ -323,6 +323,19 @@ article img {
   margin-top: 20px;
 }
 
+#journalDay { margin-top: 1rem; }
+
+.journal-grid { overflow-x: auto; margin-top: 12px; }
+.journal-grid table { width: 100%; border-collapse: collapse; text-align: left; }
+.journal-grid th, .journal-grid td {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.journal-grid th { background: var(--selection); }
+.journal-grid td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
 #wordSearch {
   width: min(232px, 100%);
   font-size: 14px;

@@ -272,7 +272,7 @@ function renderDraft(draft) {
     card = get('draftTemplate').content.firstElementChild.cloneNode(true);
     renderedDrafts.set(draft.id, card);
     const sentence = card.querySelector('textarea');
-    const target = card.querySelector('input');
+    const target = card.querySelector('textarea[name="target"]');
     const send = card.querySelector('.send');
     const discard = card.querySelector('.discard');
     sentence.value = draft.sentence;

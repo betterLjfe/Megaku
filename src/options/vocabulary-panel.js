@@ -138,11 +138,57 @@ export function setupVocabularyPanel(stored, request) {
     }
   };
 
+  const dateInput = document.getElementById('journalDate');
+  const dayFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full' });
+  const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  });
+  let logEntries = stored.vocabularyLog ?? [];
+  function localDay(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('-');
+  }
+  function renderLog() {
+    if (!dateInput.value) dateInput.value = localDay(new Date());
+    const selectedDay = dateInput.value;
+    document.getElementById('journalDay').textContent = dayFormat.format(new Date(selectedDay + 'T12:00:00'));
+    const body = document.getElementById('vocabularyLog');
+    const rows = document.createDocumentFragment();
+    for (let index = logEntries.length - 1; index >= 0; index--) {
+      const entry = logEntries[index];
+      const separator = entry.indexOf('  ');
+      const date = new Date(entry.slice(0, separator));
+      if (localDay(date) !== selectedDay) continue;
+      const detail = entry.slice(separator + 2);
+      const parts = /^(.*) · ([^.]+)\. (.*)$/u.exec(detail);
+      const row = document.createElement('tr');
+      for (const value of [dateTimeFormat.format(date), parts?.[1] ?? detail, parts?.[2] ?? '', parts?.[3] ?? '']) {
+        row.insertCell().textContent = value;
+      }
+      rows.append(row);
+    }
+    if (!rows.childElementCount) {
+      const row = document.createElement('tr');
+      const cell = row.insertCell();
+      cell.colSpan = 4;
+      cell.textContent = 'Không có mục nhật ký cho ngày này.';
+      rows.append(row);
+    }
+    body.replaceChildren(rows);
+  }
+  dateInput.onchange = renderLog;
+
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.vocabularyLog) {
+      logEntries = changes.vocabularyLog.newValue ?? [];
+      renderLog();
+    }
     if (area === 'local' && (changes.vocabulary || changes.vocabularyRows)) {
       void chrome.storage.local.get(['vocabulary', 'vocabularyRows']).then(render);
     }
   });
+  renderLog();
   render(stored);
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id === chrome.runtime.id && message.destination === 'options' &&
