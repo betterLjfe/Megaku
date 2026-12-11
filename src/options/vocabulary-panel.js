@@ -139,6 +139,12 @@ export function setupVocabularyPanel(stored, request) {
   };
 
   const dateInput = document.getElementById('journalDate');
+  const journalStatus = document.getElementById('journalStatus');
+  const statesByLabel = new Map();
+  for (const [state, label] of Object.entries(labels)) {
+    statesByLabel.set(label, state);
+    journalStatus.add(new Option(label, state));
+  }
   const dayFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full' });
   const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit', month: '2-digit', year: 'numeric',
@@ -162,7 +168,10 @@ export function setupVocabularyPanel(stored, request) {
       if (localDay(date) !== selectedDay) continue;
       const detail = entry.slice(separator + 2);
       const parts = /^(.*) · ([^.]+)\. (.*)$/u.exec(detail);
+      const state = statesByLabel.get(parts?.[2]);
+      if (journalStatus.value && journalStatus.value !== state) continue;
       const row = document.createElement('tr');
+      if (state) row.className = state;
       for (const value of [dateTimeFormat.format(date), parts?.[1] ?? detail, parts?.[2] ?? '', parts?.[3] ?? '']) {
         row.insertCell().textContent = value;
       }
@@ -172,12 +181,15 @@ export function setupVocabularyPanel(stored, request) {
       const row = document.createElement('tr');
       const cell = row.insertCell();
       cell.colSpan = 4;
-      cell.textContent = 'Không có mục nhật ký cho ngày này.';
+      cell.textContent = journalStatus.value
+        ? 'Không có mục nhật ký với trạng thái này trong ngày đã chọn.'
+        : 'Không có mục nhật ký cho ngày này.';
       rows.append(row);
     }
     body.replaceChildren(rows);
   }
   dateInput.onchange = renderLog;
+  journalStatus.onchange = renderLog;
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.vocabularyLog) {

@@ -248,7 +248,7 @@ async function capture(tab, session) {
       await save(draft);
       const dialogue = await dialogueTargets(lines, snapshot.language, vocabularyIndex([], vocabulary));
       draft.target = dialogue.target;
-      if (snapshot.annotate) draft.sentenceParts = dialogue.sentenceParts;
+      draft.sentenceParts = dialogue.sentenceParts;
       await save(draft);
       if (!draft.media || !draft.image) throw new Error(draft.mediaError || 'Thiếu âm thanh hoặc ảnh của đoạn thoại.');
       if (draft.target && !settings.fields.target) throw new Error('Chọn trường Từ cần học trong cài đặt Megaku rồi gửi lại bản nháp.');

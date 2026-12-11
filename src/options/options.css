@@ -380,30 +380,37 @@ article img {
   cursor: default;
 }
 
+.word-chart meter, #vocabularyLog tr.ignored {
+  --bar: #718882;
+}
+
 .word-chart meter {
   width: 100%;
   height: 12px;
-  --bar: #718882;
 }
 
 .word-chart meter::-webkit-meter-optimum-value {
   background: var(--bar);
 }
 
-.word-chart meter.new {
+.word-chart meter.new, #vocabularyLog tr.new {
   --bar: #d95863;
 }
 
-.word-chart meter.learning {
+.word-chart meter.learning, #vocabularyLog tr.learning {
   --bar: #c69315;
 }
 
-.word-chart meter.remembered {
+.word-chart meter.remembered, #vocabularyLog tr.remembered {
   --bar: #31955f;
 }
 
-.word-chart meter.mature {
+.word-chart meter.mature, #vocabularyLog tr.mature {
   --bar: #437695;
+}
+
+#vocabularyLog tr[class] td:is(:nth-child(2), :nth-child(3)) {
+  background-color: color-mix(in srgb, var(--bar) 28%, var(--card));
 }
 
 #subtitleNow {

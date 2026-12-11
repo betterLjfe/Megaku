@@ -1,0 +1,338 @@
+/* =================================
+   BOTANICAL MINIMAL - WHITE EDITION
+   ================================= */
+
+.card {
+    font-family: "Yu Gothic", "Meiryo", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    text-align: center;
+    color: #344438;
+    background: #e8f4ef;
+    margin: 0;
+    padding: 14px;
+}
+
+/* Main card */
+.botanical-card {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 14px;
+    background: #f1faf5;
+    border: 1px solid #EDF0EB;
+    border-radius: 10px;
+    position: relative;
+    text-align: center;
+}
+
+/* Header (căn giữa) */
+.card-header {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    color: #71896D;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-bottom: 18px;
+}
+
+.leaf {
+    font-size: 21px;
+    color: #91A88B;
+}
+
+/* Sentence (front) */
+.sentence {
+    color: #2F4033;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.85;
+    margin: 18px 0;
+    text-align: center;
+    text-indent: 0;
+}
+
+
+
+/* Furigana */
+ruby rt {
+    font-size: 0.5em;
+}
+
+/* Image container */
+.image {
+    margin: 16px auto;
+    padding: 7px;
+    display: inline-block;
+    background: #FAFCF9;
+    border: 1px solid #EDF0EB;
+    border-radius: 7px;
+    max-width: 100%;
+}
+
+/* Default image */
+.image img {
+    display: block;
+    max-width: 220px;
+    max-height: 180px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 5px;
+    cursor: zoom-in;
+    transition: all 0.25s ease;
+}
+
+/* Zoomed image */
+.image img.zoomed {
+    max-width: 100%;
+    max-height: 80vh;
+    width: auto;
+    height: auto;
+    cursor: zoom-out;
+}
+
+/* Answer divider */
+hr#answer {
+    border: none;
+    border-top: 1px solid #E8ECE6;
+    margin: 22px 0;
+}
+
+/* Main vocabulary word */
+.word {
+    color: #263F2D;
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.4;
+    letter-spacing: 1px;
+    margin: 24px 0 18px;
+    text-align: center;
+}
+
+/* Definition */
+.definition {
+    background: #F8FAF7;
+    border-left: 2px solid #9BAF94;
+    border-radius: 5px;
+    padding: 13px;
+    margin: 14px 0;
+    text-align: left;
+    color: #3D4E40;
+    font-weight: 500;
+}
+
+/* Section labels */
+.section-label {
+    color: #71896D;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
+    margin-bottom: 7px;
+}
+
+/* Audio, source, URL */
+.info-section {
+    padding: 10px 12px;
+    margin: 9px 0;
+    background: #FCFDFC;
+    border: 1px solid #EFF1ED;
+    border-radius: 6px;
+    text-align: left;
+    color: #465648;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* Random Japanese Sentence */
+.random-sentence {
+    font-size: 20px;
+    line-height: 1.9;
+    color: #315c46;
+    padding: 14px;
+    background: rgba(100, 160, 120, 0.10);
+    border-left: 3px solid #75a887;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+/* Created At */
+.created-at {
+    font-size: 13px;
+    color: #888;
+    letter-spacing: 0.5px;
+}
+
+/* Hint */
+.hint-box {
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    border-radius: 10px;
+    background: rgba(128, 128, 128, 0.06);
+    overflow: hidden;
+}
+
+.hint-box summary {
+    cursor: pointer;
+    padding: 8px 14px;
+    font-size: 0.85em;
+    letter-spacing: 0.1em;
+    opacity: 0.8;
+    list-style: none;
+    user-select: none;
+}
+
+.hint-box summary::-webkit-details-marker {
+    display: none;
+}
+
+.hint-box summary::before {
+    content: "▸ ";
+    display: inline-block;
+}
+
+.hint-box[open] summary::before {
+    content: "▾ ";
+}
+
+.hint-content {
+    padding: 10px 14px 12px;
+    font-size: 0.95em;
+    line-height: 1.6;
+    border-top: 1px dashed rgba(128, 128, 128, 0.35);
+    text-align: left;
+}
+
+/* Links */
+a {
+    color: #668361;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+a:hover {
+    color: #496747;
+}
+
+/* Footer */
+.card-footer {
+    color: #8FA38A;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    margin-top: 20px;
+}
+
+/* Mobile */
+.mobile .card {
+    padding: 9px;
+    font-size: 16px;
+}
+
+.mobile .botanical-card {
+    padding: 13px 10px;
+    border-radius: 8px;
+}
+
+.mobile .sentence {
+    font-size: 19px;
+}
+
+.mobile .image img {
+    max-width: 200px;
+    max-height: 160px;
+}
+
+.mobile .image img.zoomed {
+    max-width: 100%;
+    max-height: 80vh;
+}
+
+.sentence {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 8px;
+    text-align: center;
+    text-align-last: center;   /* căn giữa cả dòng cuối */
+    text-wrap: balance;        /* chia đều độ dài các dòng */
+    line-break: strict;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+/* Front sentence: cùng kiểu với back */
+.sentence-box {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.9;
+    color: #315c46;
+    text-align: left;
+    padding: 14px;
+    background: rgba(100, 160, 120, 0.10);
+    border-left: 3px solid #75a887;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.mobile .sentence-box {
+    font-size: 18px;
+}
+#megaku-back .sentence-box { background: #e2f2e9; }
+
+#megaku-back .target-word,
+#megaku-back [data-status="learning"],
+#megaku-back .sentence span:is([style*="#d4a900"], [style*="#ffd75b"], [style*="212, 169, 0"], [style*="255, 215, 91"]) {
+    color: #ffff1c !important;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+#megaku-back [data-status="new"],
+#megaku-back .sentence span:is([style*="#ff646b"], [style*="255, 100, 107"]) {
+    color: #a42132 !important;
+   
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+.clip-player:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 32rem;
+    color: #284f42;
+}
+.clip-player button {
+    background: #31694f;
+    color: white;
+    border: 0;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    cursor: pointer;
+}
+.clip-player input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    margin: 0;
+    cursor: pointer;
+    background: linear-gradient(to right, #347357 var(--played, 0%), #c4dacf var(--played, 0%)) center / 100% 5px no-repeat;
+}
+.clip-player input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px;
+    height: 15px;
+    background: #31694f;
+    border-radius: 50%;
+}
+.clip-player output {
+    font: 12px/1.4 monospace;
+    white-space: nowrap;
+}

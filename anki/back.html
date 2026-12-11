@@ -1,0 +1,201 @@
+<style>
+  #megaku-back .vocab-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5em 1em;
+    text-align: left;
+    white-space: normal;
+  }
+
+  #megaku-back .vocab-grid .reference-link {
+    overflow-wrap: anywhere;
+  }
+</style>
+
+<div class="botanical-card" id="megaku-back">
+  {{#Hint}}
+  <div class="info-section">
+    <details class="hint-box">
+      <summary>ヒント</summary>
+      <div class="hint-content">{{Hint}}</div>
+    </details>
+  </div>
+  {{/Hint}}
+
+  <div class="sentence sentence-box">{{Sentence}}</div>
+
+  <hr id="answer">
+
+  {{#Audio}}
+  <div class="info-section">
+    <div class="section-label">音声</div>
+    <div class="recording" data-tags="{{Tags}}"><span class="recording-original">{{Audio}}</span>
+      <div class="clip-player" hidden>
+        <button type="button" aria-label="Ph?t">?</button>
+        <input type="range" min="0" max="1" step="0.01" value="0" aria-label="Tua b?n ghi">
+        <output>0:00 / 0:00</output>
+      </div>
+    </div>
+  </div>
+  {{/Audio}}
+
+  {{#Source}}
+  <div class="info-section">
+    <div class="section-label">出典</div>
+    {{Source}}
+  </div>
+  {{/Source}}
+
+  {{#CreatedAt}}
+  <div class="info-section">
+    <div class="section-label">作成日時</div>
+    <div class="created-at">{{CreatedAt}}</div>
+  </div>
+  {{/CreatedAt}}
+
+  {{#Word}}
+  <div class="info-section">
+    <div class="section-label">語彙</div>
+    <div data-word-list style="white-space: pre-line">{{Word}}</div>
+  </div>
+  {{/Word}}
+
+  <div class="card-footer">❧----------------------❧</div>
+</div>
+
+<script>
+(function () {
+  var cards = document.querySelectorAll("#megaku-back");
+  var card = cards[cards.length - 1];
+
+  if (!card || card.hasAttribute("data-ready")) return;
+  card.setAttribute("data-ready", "");
+
+  var recording = document.querySelector(".botanical-card .recording");
+  if (recording) {
+    var marker = recording.querySelector("[data-recording]");
+    var tag = recording.dataset.tags.match(/(?:^|\s)megaku_([a-f0-9]{8})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{12})(?:\s|$)/i);
+    var filename = marker ? marker.dataset.recording : tag && "megaku-" + tag.slice(1).join("-") + ".webm";
+    if (filename) {
+      var player = document.createElement("audio");
+      var controls = recording.querySelector(".clip-player");
+      var original = recording.querySelector(".recording-original");
+      var button = controls.querySelector("button");
+      var range = controls.querySelector("input");
+      var time = controls.querySelector("output");
+      function clock(seconds) {
+        return Math.floor(seconds / 60) + ":" + ("0" + Math.floor(seconds % 60)).slice(-2);
+      }
+      function update() {
+        var length = player.duration;
+        if (!isFinite(length) || length <= 0) return;
+        range.max = length;
+        range.value = player.currentTime;
+        range.style.setProperty("--played", (100 * range.value / length) + "%");
+        time.textContent = clock(player.currentTime) + " / " + clock(length);
+        original.hidden = true;
+        controls.hidden = false;
+      }
+      function fallback() {
+        controls.hidden = true;
+        original.hidden = false;
+      }
+      player.preload = "auto";
+      player.onloadedmetadata = function () {
+        if (player.duration === Infinity) {
+          // MediaRecorder WebM files may omit duration. Seek to the end to discover it.
+          player.addEventListener("seeked", function reset() {
+            player.currentTime = 0;
+            update();
+          }, { once: true });
+          player.currentTime = 1e9;
+        } else update();
+      };
+      player.ondurationchange = player.ontimeupdate = update;
+      player.onplay = function () {
+        button.textContent = "?";
+        button.setAttribute("aria-label", "T?m d?ng");
+      };
+      player.onpause = player.onended = function () {
+        button.textContent = "?";
+        button.setAttribute("aria-label", "Ph?t");
+      };
+      button.onclick = function () {
+        if (player.paused) player.play().catch(fallback);
+        else player.pause();
+      };
+      range.oninput = function () {
+        player.currentTime = Number(range.value);
+        update();
+      };
+      player.onerror = fallback;
+      player.src = encodeURIComponent(filename);
+      recording.appendChild(player);
+    }
+  }
+
+  var wordList = card.querySelector("[data-word-list]");
+
+  if (wordList) {
+    var words = wordList.innerText
+      .split(/\r?\n/)
+      .map(function (word) {
+        return word.trim();
+      })
+      .filter(function (word, index, all) {
+        return word.length > 0 && all.indexOf(word) === index;
+      });
+
+    var sentence = card.querySelector(".sentence");
+    var walker = document.createTreeWalker(sentence, NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    var targets = words.slice().sort(function (a, b) { return b.length - a.length; });
+    nodes.forEach(function (node) {
+      if (node.parentElement.closest("rt, rp, span[style*='text-decoration']")) return;
+      var value = node.nodeValue;
+      var fragment = document.createDocumentFragment();
+      var start = 0;
+      for (var i = 0; i < value.length; i++) {
+        var word = targets.find(function (target) { return value.startsWith(target, i); });
+        if (!word) continue;
+        fragment.appendChild(document.createTextNode(value.slice(start, i)));
+        var match = document.createElement("span");
+        match.className = "target-word";
+        match.textContent = word;
+        fragment.appendChild(match);
+        start = i + word.length;
+        i = start - 1;
+      }
+      if (start) {
+        fragment.appendChild(document.createTextNode(value.slice(start)));
+        node.parentNode.replaceChild(fragment, node);
+      }
+    });
+
+    var list = document.createDocumentFragment();
+
+    words.forEach(function (word) {
+      var link = document.createElement("a");
+      link.className = "reference-link";
+      link.href = "https://youglish.com/pronounce/"
+        + encodeURIComponent(word) + "/japanese";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = word + " ↗";
+      list.appendChild(link);
+    });
+
+    wordList.textContent = "";
+    wordList.style.removeProperty("white-space");
+    wordList.classList.add("vocab-grid");
+    wordList.appendChild(list);
+  }
+
+  card.querySelectorAll(".image img").forEach(function (img) {
+    img.onclick = function () {
+      img.classList.toggle("zoomed");
+    };
+  });
+})();
+</script>

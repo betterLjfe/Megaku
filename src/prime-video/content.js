@@ -407,7 +407,9 @@
       url: location.href, time: element.currentTime, rate: element.playbackRate, language,
       sentence: cue?.text || '',
       annotate: annotate.checked,
-      sentenceParts: cue && annotate.checked ? annotatedParts(cue.text) : undefined,
+      sentenceParts: cue ? (vocabulary && !parsedTrack.has(cue.text)
+        ? Array.from(subtitleWords(cue.text, vocabulary, new Intl.Segmenter(language, { granularity: 'word' })))
+        : annotatedParts(cue.text)) : undefined,
       target: parsedTrack.has(cue?.text)
         ? yomitanWords(parsedTrack.get(cue.text), vocabulary).find(part => part.status === 'new' || part.status === 'learning')?.segment || ''
         : undefined,
