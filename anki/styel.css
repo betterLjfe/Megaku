@@ -280,20 +280,20 @@ a:hover {
 .mobile .sentence-box {
     font-size: 18px;
 }
-#megaku-back .sentence-box { background: #e2f2e9; }
+
+#megaku-back .sentence-box {
+    color: #000;
+    background: rgba(128, 128, 160, 0.12);
+}
+
+#megaku-back .sentence [data-status="remembered"] {
+    color: #008a32 !important;
+}
 
 #megaku-back .target-word,
 #megaku-back [data-status="learning"],
 #megaku-back .sentence span:is([style*="#d4a900"], [style*="#ffd75b"], [style*="212, 169, 0"], [style*="255, 215, 91"]) {
-    color: #ffff1c !important;
-    text-decoration: underline;
-    text-underline-offset: .15em;
-}
-
-#megaku-back [data-status="new"],
-#megaku-back .sentence span:is([style*="#ff646b"], [style*="255, 100, 107"]) {
-    color: #a42132 !important;
-   
+    color: #ffff12 !important;
     text-decoration: underline;
     text-underline-offset: .15em;
 }

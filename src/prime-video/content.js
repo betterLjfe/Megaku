@@ -314,10 +314,10 @@
     captionCopy.hidden = !text;
     captionHandle.hidden = placement.value === 'panel';
     captionText.lang = language;
-    const key = JSON.stringify([text, language, annotate.checked]);
+    const key = JSON.stringify([text, cue?.ruby, language, annotate.checked]);
     if (key === captionKey) return;
     captionKey = key;
-    updateRenderedWords(captionText, text);
+    updateRenderedWords(captionText, text, cue?.ruby);
   }
 
   function captionBounds() {
@@ -473,9 +473,45 @@
   document.addEventListener('seeking', event => { if (event.target === activeVideo) seekRevision++; }, true);
   const revision = () => `${playerSession}:${trackRevision}`;
 
-  function updateRenderedWords(container, text) {
+  function updateRenderedWords(container, text, ruby) {
     const fragment = renderWords(text);
     const nodes = fragment.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? [...fragment.childNodes] : [fragment];
+    if (ruby?.length) {
+      const result = document.createDocumentFragment();
+      let index = 0;
+      let pos = 0;
+      let offset = 0;
+      function appendUntil(parent, end) {
+        while (pos < end && index < nodes.length) {
+          const source = nodes[index];
+          const value = source.textContent;
+          const count = Math.min(value.length - offset, end - pos);
+          const piece = source.cloneNode(false);
+          piece.textContent = value.slice(offset, offset + count);
+          if (wordTargets.has(source)) wordTargets.set(piece, wordTargets.get(source));
+          parent.append(piece);
+          pos += count;
+          offset += count;
+          if (offset === value.length) {
+            index++;
+            offset = 0;
+          }
+        }
+      }
+      for (const mark of ruby) {
+        appendUntil(result, mark.start);
+        const group = document.createElement('ruby');
+        group.style.rubyPosition = 'over';
+        appendUntil(group, mark.end);
+        const reading = document.createElement('rt');
+        reading.textContent = mark.reading;
+        group.append(reading);
+        result.append(group);
+      }
+      appendUntil(result, text.length);
+      container.replaceChildren(result);
+      return;
+    }
     let current = container.firstChild;
     for (const next of nodes) {
       if (current?.nodeName === next.nodeName) {

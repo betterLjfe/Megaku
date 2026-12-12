@@ -1,13 +1,18 @@
 <style>
   #megaku-back .vocab-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5em 1em;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5em, 30%)), 1fr));
+    gap: 0.5em;
     text-align: left;
     white-space: normal;
   }
 
   #megaku-back .vocab-grid .reference-link {
+    padding: 0.5em;
+    border-radius: 6px;
+    background: #eef6ef;
+    text-align: center;
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
 </style>
@@ -22,6 +27,12 @@
   </div>
   {{/Hint}}
 
+  {{#Image}}
+    <div class="image">
+        {{Image}}
+    </div>
+    {{/Image}}
+
   <div class="sentence sentence-box">{{Sentence}}</div>
 
   <hr id="answer">
@@ -31,7 +42,7 @@
     <div class="section-label">音声</div>
     <div class="recording" data-tags="{{Tags}}"><span class="recording-original">{{Audio}}</span>
       <div class="clip-player" hidden>
-        <button type="button" aria-label="Ph?t">?</button>
+        <button type="button" aria-label="Ph?t">Go</button>
         <input type="range" min="0" max="1" step="0.01" value="0" aria-label="Tua b?n ghi">
         <output>0:00 / 0:00</output>
       </div>
@@ -60,7 +71,7 @@
   </div>
   {{/Word}}
 
-  <div class="card-footer">❧----------------------❧</div>
+  <div class="card-footer">❧----------------------BetterLjfe----------------------❧</div>
 </div>
 
 <script>
@@ -113,12 +124,12 @@
       };
       player.ondurationchange = player.ontimeupdate = update;
       player.onplay = function () {
-        button.textContent = "?";
-        button.setAttribute("aria-label", "T?m d?ng");
+        button.textContent = "Going";
+        button.setAttribute("aria-label", "");
       };
       player.onpause = player.onended = function () {
-        button.textContent = "?";
-        button.setAttribute("aria-label", "Ph?t");
+        button.textContent = "Stop";
+        button.setAttribute("aria-label", "");
       };
       button.onclick = function () {
         if (player.paused) player.play().catch(fallback);
@@ -182,7 +193,7 @@
         + encodeURIComponent(word) + "/japanese";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = word + " ↗";
+      link.textContent = word + "\u00a0↗";
       list.appendChild(link);
     });
 

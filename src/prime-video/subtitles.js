@@ -4,10 +4,39 @@
     return parts.reduce((total, part) => total * 60 + part, 0);
   }
 
+  function content(markup) {
+    const entities = { amp: '&', lt: '<', gt: '>', nbsp: ' ', lrm: '', rlm: '' };
+    const decode = value => value.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g, (_, name) => entities[name]);
+    const ruby = [];
+    let text = '';
+    let cursor = 0;
+    for (const group of markup.matchAll(/<ruby>([\s\S]*?)<\/ruby>/gi)) {
+      text += decode(markup.slice(cursor, group.index));
+      const body = group[1].replace(/<rp>[\s\S]*?<\/rp>/gi, '');
+      let start = 0;
+      for (const rt of body.matchAll(/<rt>([\s\S]*?)<\/rt>/gi)) {
+        const base = decode(body.slice(start, rt.index));
+        const reading = decode(rt[1]).trim();
+        if (base.trim() && reading) ruby.push({ start: text.length, end: text.length + base.length, reading });
+        text += base;
+        start = rt.index + rt[0].length;
+      }
+      text += decode(body.slice(start));
+      cursor = group.index + group[0].length;
+    }
+    text += decode(markup.slice(cursor));
+    const leading = text.length - text.trimStart().length;
+    text = text.trim();
+    for (const mark of ruby) {
+      mark.start = Math.max(0, mark.start - leading);
+      mark.end = Math.min(text.length, mark.end - leading);
+    }
+    return ruby.length ? { text, ruby } : { text };
+  }
+
   function parse(input) {
     if (input.trimStart().startsWith('<')) return parseTimedText(input);
     const timing = /^(\s*(?:\d{2,}:)?\d{2}:\d{2}[,.]\d{3})\s+-->\s+((?:\d{2,}:)?\d{2}:\d{2}[,.]\d{3})(?:\s.*)?$/;
-    const entities = { amp: '&', lt: '<', gt: '>', nbsp: ' ', lrm: '', rlm: '' };
     const cues = [];
     for (const block of input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n[\t ]*\n/)) {
       const lines = block.trim().split('\n');
@@ -17,9 +46,8 @@
       const [, from, to] = lines[index].match(timing);
       const start = seconds(from);
       const end = seconds(to);
-      const text = lines.slice(index + 1).join('\n').replace(/<[^>]*>/g, '')
-        .replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g, (_, name) => entities[name]).trim();
-      if (text && Number.isFinite(start) && Number.isFinite(end) && end > start) cues.push({ start, end, text });
+      const line = content(lines.slice(index + 1).join('\n'));
+      if (line.text && Number.isFinite(start) && Number.isFinite(end) && end > start) cues.push({ start, end, ...line });
     }
     if (!cues.length) throw new Error('Không tìm thấy phụ đề hợp lệ trong tệp SRT, VTT hoặc TTML.');
     return cues.sort((left, right) => left.start - right.start);
@@ -46,10 +74,26 @@
       if (offset) return Number(offset[1]) * ({ h: 3600, m: 60, s: 1, ms: 0.001, f: 1 / rate, t: 1 / tickRate }[offset[2]]);
     }
 
+    const styles = new Map(Array.from(doc.getElementsByTagNameNS('*', 'style'), style => [style.getAttribute('xml:id'), style]));
+    function role(node, seen = new Set()) {
+      const direct = node.getAttributeNS('http://www.w3.org/ns/ttml#styling', 'ruby') || node.getAttribute('tts:ruby');
+      if (direct) return direct;
+      for (const id of (node.getAttribute('style') || '').split(/\s+/).reverse()) {
+        if (!id || !styles.has(id) || seen.has(id)) continue;
+        seen.add(id);
+        const inherited = role(styles.get(id), seen);
+        if (inherited) return inherited;
+      }
+    }
+
     function text(node) {
-      if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return node.nodeValue;
+      if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) return node.nodeValue.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       if (node.localName === 'br') return '\n';
-      if (node.nodeType === Node.ELEMENT_NODE) return Array.from(node.childNodes, text).join('');
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const tag = ({ container: 'ruby', text: 'rt', delimiter: 'rp' })[role(node)] || node.localName;
+        const children = Array.from(node.childNodes, text).join('');
+        return ['ruby', 'rt', 'rp'].includes(tag) ? '<' + tag + '>' + children + '</' + tag + '>' : children;
+      }
       return '';
     }
 
@@ -60,8 +104,8 @@
       const duration = timing(node.getAttribute('dur'));
       const end = Math.min(parentEnd, endAt === undefined ? Infinity : parentStart + endAt, duration === undefined ? Infinity : start + duration);
       if (node.localName === 'p') {
-        const line = text(node).replace(/[\t\r ]+/g, ' ').replace(/ *\n */g, '\n').trim();
-        if (line && Number.isFinite(start) && Number.isFinite(end) && end > start) cues.push({ start, end, text: line });
+        const line = content(text(node).replace(/[\t\r ]+/g, ' ').replace(/ *\n */g, '\n'));
+        if (line.text && Number.isFinite(start) && Number.isFinite(end) && end > start) cues.push({ start, end, ...line });
         return;
       }
       let next = start;
@@ -89,12 +133,20 @@
       const previous = cues.reduce((latest, cue) => {
         return cue.end <= position && position - cue.end <= recentSeconds && (!latest || cue.end >= latest.end) ? cue : latest;
       }, null);
-      return previous && { start: previous.start + offset, end: previous.end + offset, text: previous.text };
+      return previous && { ...previous, start: previous.start + offset, end: previous.end + offset };
+    }
+    const lines = new Map(active.map(cue => [cue.text, cue]));
+    let length = 0;
+    const ruby = [];
+    for (const cue of lines.values()) {
+      for (const mark of cue.ruby || []) ruby.push({ ...mark, start: length + mark.start, end: length + mark.end });
+      length += cue.text.length + 1;
     }
     return {
       start: active[0].start + offset,
       end: Math.max(...active.map(cue => cue.end)) + offset,
-      text: [...new Set(active.map(cue => cue.text))].join('\n')
+      text: [...lines.keys()].join('\n'),
+      ...(ruby.length ? { ruby } : {})
     };
   }
 
