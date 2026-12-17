@@ -76,7 +76,9 @@
         <input id="file" type="file" accept=".srt,.vtt,.ttml,.ttml2,.dfxp,.xml">
         <label for="file">Nạp tệp phụ đề</label>
       </div>
-      <label>Độ trễ (giây) <input id="offset" type="number" step="0.1" value="0"></label>
+      <label>Độ trễ (giây) <input id="offset" type="number" step="0.001" value="0"></label>
+      <label><input id="catchPrime" type="checkbox"> Catch · Tự đồng bộ với CC Prime</label>
+      <output id="measurement" style="white-space:pre-wrap"></output>
       <button id="clear" type="button" hidden>Bỏ track</button>
       <button id="exportSrt" type="button" hidden>Xuất SRT</button>
       <label><input id="annotate" type="checkbox" checked> Gạch chân từ vựng</label>
@@ -363,6 +365,7 @@
 
   function refresh(cueChanged = false) {
     syncVideo();
+    syncCatch();
     updateClock();
     toggle.hidden = !activeVideo;
     if (!activeVideo) panel.hidden = true;
@@ -610,7 +613,7 @@
   const initial = await chrome.runtime.sendMessage({ destination: 'background', type: 'initialize-local-data' });
   if (initial?.error) console.warn('Megaku:', initial.error);
   await loadVocabulary();
-  const stored = await chrome.storage.local.get(['captionPlacement', 'captionStyle', 'captionPosition']);
+  const stored = await chrome.storage.local.get(['captionPlacement', 'captionStyle', 'captionPosition', 'catchPrime']);
   if (Array.from(placement.options).some(option => option.value === stored.captionPlacement)) placement.value = stored.captionPlacement;
   if (Number.isFinite(stored.captionPosition?.x) && Number.isFinite(stored.captionPosition?.y)) captionPosition = stored.captionPosition;
   const sizeInput = shadow.querySelector('#captionSize');
@@ -653,7 +656,53 @@
     void chrome.runtime.sendMessage({ destination: 'options', type: 'subtitle-changed' }).catch(() => {});
   };
   offset.oninput = () => refresh();
-  shadow.querySelector('#openVocabulary').textContent = 'Mở Từ vựng';
+  const catchPrime = shadow.querySelector('#catchPrime');
+  const report = shadow.querySelector('#measurement');
+  catchPrime.checked = stored.catchPrime !== false;
+  let catchSession;
+  catchPrime.onchange = () => {
+    void chrome.storage.local.set({ catchPrime: catchPrime.checked });
+    refresh();
+  };
+
+  function syncCatch() {
+    const enabled = catchPrime.checked;
+    if (catchSession && catchSession.video === activeVideo && catchSession.track === loadedTrack &&
+        catchSession.enabled === enabled) return;
+    if (catchSession) {
+      cancelAnimationFrame(catchSession.frame);
+      // The track picker resets the input itself when changing tracks.
+      if (catchSession.enabled && catchSession.track === loadedTrack) offset.value = catchSession.manual;
+    }
+    const video = activeVideo;
+    const session = catchSession = { video, track: loadedTrack, enabled, manual: offset.value };
+    offset.disabled = enabled;
+    report.textContent = enabled ? 'Bật CC cùng ngôn ngữ trên Prime để tự đồng bộ.' : '';
+    if (!enabled || !video || !loadedTrack) return;
+    const probe = MegakuSubtitles.measureDelay(loadedTrack.cues);
+    function sample() {
+      if (session !== catchSession) return;
+      session.frame = requestAnimationFrame(sample);
+      const root = video.closest(primePlayer) || document;
+      const text = Array.from(root.querySelectorAll('.atvwebplayersdk-captions-text'),
+        node => node.textContent).join('');
+      const delay = probe(text, video.currentTime, video.paused || video.seeking || document.hidden);
+      if (delay === undefined) {
+        if (text && session.delay === undefined && !session.detected) {
+          session.detected = true;
+          report.textContent = 'Đang chờ các câu CC khớp với track…';
+        }
+        return;
+      }
+      // Keep the clock stable when Prime paints individual captions slightly late.
+      if (session.delay !== undefined && Math.abs(delay - session.delay) < 0.12) return;
+      session.delay = delay;
+      offset.value = String(delay);
+      report.textContent = 'Đã đồng bộ với Prime · ' + (delay > 0 ? '+' : '') + delay.toFixed(3) + ' s';
+      refresh();
+    }
+    sample();
+  }
   shadow.querySelector('#openVocabulary').onclick = async () => {
     const reply = await chrome.runtime.sendMessage({ destination: 'background', type: 'open-vocabulary' });
     if (reply?.error) console.warn('Megaku:', reply.error);

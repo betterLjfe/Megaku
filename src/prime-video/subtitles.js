@@ -199,5 +199,38 @@
     };
   }
 
-  globalThis.MegakuSubtitles = { parse, current, createClock, exportSrt, trackVisibleCaptions };
+  function measureDelay(cues) {
+    const normalize = text => text.normalize('NFKC').replace(/[\s\p{P}]/gu, '');
+    const unique = new Map();
+    cues.forEach(({ text, start }, i) => {
+      const key = normalize(text);
+      if (key.length >= 4) unique.set(key, unique.has(key) ? null : { start, number: i + 1 });
+    });
+    const samples = new Map();
+    let last, previousTime;
+    return (text, time, skip) => {
+      const key = normalize(text);
+      const elapsed = time - previousTime;
+      previousTime = time;
+      const changed = key !== last;
+      last = key;
+      // Ignore a caption already present on startup, resume or seek.
+      if (!changed || !key || skip || !(elapsed >= 0 && elapsed < 0.25)) return;
+      const cue = unique.get(key);
+
+      if (!cue || samples.has(cue.number)) return;
+      samples.set(cue.number, time - cue.start);
+      // A rolling window can recover from a timeline jump mid-episode.
+      if (samples.size > 11) samples.delete(samples.keys().next().value);
+      const values = [...samples.values()].sort((a, b) => a - b);
+      const median = list => (list[Math.floor(list.length / 2)] + list[Math.floor((list.length - 1) / 2)]) / 2;
+      const center = median(values);
+      const stable = values.filter(value => Math.abs(value - center) <= 0.25);
+      if (stable.length < Math.max(5, Math.ceil(values.length * 0.7))) return;
+      const delay = median(stable);
+      return Math.abs(delay) < 0.15 ? 0 : Number(delay.toFixed(3));
+    };
+  }
+
+  globalThis.MegakuSubtitles = { parse, current, createClock, exportSrt, trackVisibleCaptions, measureDelay };
 })();
