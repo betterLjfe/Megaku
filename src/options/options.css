@@ -8,7 +8,9 @@
   --muted: #476056;
   --accent: #205a43;
   --accent-text: #fff;
-  --selection: #e5f0e8;
+  --selection: #deefed;
+  --active-bg: #e8edf5;
+  --active-ink: #344969;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,7 +22,9 @@
     --muted: #bfd1c6;
     --accent: #bce2cc;
     --accent-text: #172a20;
-    --selection: #294136;
+    --selection: #304744;
+    --active-bg: #303b4b;
+    --active-ink: #d7e3f6;
   }
 }
 
@@ -71,10 +75,10 @@ body {
   text-decoration: none;
 }
 
-.sidebar nav a:hover,
+.sidebar nav a:hover { background: var(--selection); }
 .sidebar nav a[aria-current=page] {
-  color: var(--accent);
-  background: var(--selection);
+  color: var(--active-ink);
+  background: var(--active-bg);
 }
 
 h1,
@@ -297,10 +301,11 @@ article img {
   border-color: transparent;
 }
 
-.word-chart li button:hover,
+.word-chart li button:hover { background: var(--selection); }
 .word-chart li button[aria-pressed=true] {
-  background: var(--selection);
-  border-color: var(--line);
+  background: var(--active-bg);
+  color: var(--active-ink);
+  box-shadow: inset 3px 0 currentColor;
 }
 
 .word-chart li span:last-child {
@@ -317,6 +322,19 @@ article img {
   padding-top: 20px;
   margin-top: 20px;
 }
+
+#journalDay { margin-top: 1rem; }
+
+.journal-grid { overflow-x: auto; margin-top: 12px; }
+.journal-grid table { width: 100%; border-collapse: collapse; text-align: left; }
+.journal-grid th, .journal-grid td {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.journal-grid th { background: var(--selection); }
+.journal-grid td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 #wordSearch {
   width: min(232px, 100%);
@@ -362,30 +380,37 @@ article img {
   cursor: default;
 }
 
+.word-chart meter, #vocabularyLog tr.ignored {
+  --bar: #718882;
+}
+
 .word-chart meter {
   width: 100%;
   height: 12px;
-  --bar: #718882;
 }
 
 .word-chart meter::-webkit-meter-optimum-value {
   background: var(--bar);
 }
 
-.word-chart meter.new {
+.word-chart meter.new, #vocabularyLog tr.new {
   --bar: #d95863;
 }
 
-.word-chart meter.learning {
+.word-chart meter.learning, #vocabularyLog tr.learning {
   --bar: #c69315;
 }
 
-.word-chart meter.remembered {
+.word-chart meter.remembered, #vocabularyLog tr.remembered {
   --bar: #31955f;
 }
 
-.word-chart meter.mature {
+.word-chart meter.mature, #vocabularyLog tr.mature {
   --bar: #437695;
+}
+
+#vocabularyLog tr[class] td:is(:nth-child(2), :nth-child(3)) {
+  background-color: color-mix(in srgb, var(--bar) 28%, var(--card));
 }
 
 #subtitleNow {
@@ -444,6 +469,16 @@ article img {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+:is(#subtitleNow, #subtitleList) .subtitle-word {
+  text-decoration-line: underline;
+  text-decoration-thickness: .10em;
+  text-underline-offset: .15em;
+}
+
+:is(#subtitleNow, #subtitleList) .new { text-decoration-color: #ff646b; }
+:is(#subtitleNow, #subtitleList) .learning { text-decoration-color: #ffd75b; }
+:is(#subtitleNow, #subtitleList) .remembered { text-decoration-color: #63e79a; }
 
 @media (max-width: 700px) {
   .app {

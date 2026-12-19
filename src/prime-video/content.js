@@ -17,6 +17,7 @@
   let segmenterLanguage;
   let segmenter;
   let vocabulary;
+  let annotationRevision = 0;
   let episodeCounts = null;
   let parsedTrack = new Map();
   let parseRequest = 0;
@@ -53,7 +54,9 @@
       #trackStatus { overflow-wrap: anywhere; }
       #episodeVocabulary { color: #d7e7dd; font-size: 13px; }
       input[type=number] { width: 72px; }
-      select { max-width: 100%; }
+      .panel { color-scheme: dark; accent-color: #9ac7bf; }
+      select { max-width: 100%; color: #eef4f2; background: #253330; border: 1px solid #70857e; border-radius: 6px; padding: 3px 6px; }
+      .panel :focus-visible { outline: 2px solid #a8d6cf; outline-offset: 2px; }
       #toggle { opacity: .45; padding: 4px 8px; }
       #toggle:hover, #toggle:focus-visible, #toggle[aria-expanded=true] { opacity: 1; }
       #toggle[data-needs-file=true] { opacity: 1; }
@@ -73,7 +76,9 @@
         <input id="file" type="file" accept=".srt,.vtt,.ttml,.ttml2,.dfxp,.xml">
         <label for="file">Nạp tệp phụ đề</label>
       </div>
-      <label>Độ trễ (giây) <input id="offset" type="number" step="0.1" value="0"></label>
+      <label>Độ trễ (giây) <input id="offset" type="number" step="0.001" value="0"></label>
+      <label><input id="catchPrime" type="checkbox"> Catch · Tự đồng bộ với CC Prime</label>
+      <output id="measurement" style="white-space:pre-wrap"></output>
       <button id="clear" type="button" hidden>Bỏ track</button>
       <button id="exportSrt" type="button" hidden>Xuất SRT</button>
       <label><input id="annotate" type="checkbox" checked> Gạch chân từ vựng</label>
@@ -93,10 +98,11 @@
         <label>Độ đậm nền <input id="captionBackground" type="range" min="0" max="100" value="85"></label>
       </details>
       <slot name="caption"></slot>
-      <div><span class="new">Mới</span> · <span class="learning">Đang học</span> · <span class="remembered">Đã học</span></div>
-      <details><summary>Phím tắt từ vựng</summary>
-        Rê chuột lên từ trong phụ đề rồi bấm Ctrl+Z để đánh dấu đang học, Ctrl+X để đánh dấu đã học,
-        Ctrl+C để đánh dấu nhớ vĩnh viễn hoặc Ctrl+V để bỏ qua.
+      <details><summary>Phím tắt</summary>
+        <div>Ctrl + Z =&gt; <span class="learning">Vàng</span> (đang học)</div>
+        <div>Ctrl + X =&gt; <span class="remembered">Xanh lá</span> (đã học)</div>
+        <div>Ctrl + C =&gt; Nhớ vĩnh viễn</div>
+        <div>Ctrl + V =&gt; Bỏ qua</div>
       </details>
       <div id="episodeVocabulary" role="status" hidden></div>
       <button id="openVocabulary" type="button">Từ chưa gặp trong tập</button>
@@ -172,6 +178,7 @@
   }
 
   function renderEpisodeVocabulary() {
+    annotationRevision++;
     const previous = episodeCounts;
     const japanese = language.split('-')[0] === 'ja';
     episodeCounts = loadedTrack && vocabulary && (!japanese || parsedTrack.size)
@@ -179,7 +186,7 @@
       : null;
     episodeSummary.hidden = !episodeCounts && !analysisError;
     episodeSummary.textContent = episodeCounts?.total
-      ? `Chưa gặp ${formatCount.format(episodeCounts.newCount)}/${formatCount.format(episodeCounts.total)} dạng từ trong tập`
+      ? `Chưa gặp: ${formatCount.format(episodeCounts.newCount)}/${formatCount.format(episodeCounts.total)}`
       : episodeCounts ? 'Track phụ đề này không có từ để đối chiếu.' : analysisError;
     wordList.replaceChildren(...(episodeCounts?.newWords || []).map(word => {
       const item = document.createElement('span');
@@ -309,10 +316,10 @@
     captionCopy.hidden = !text;
     captionHandle.hidden = placement.value === 'panel';
     captionText.lang = language;
-    const key = JSON.stringify([text, language, annotate.checked]);
+    const key = JSON.stringify([text, cue?.ruby, language, annotate.checked]);
     if (key === captionKey) return;
     captionKey = key;
-    updateRenderedWords(captionText, text);
+    updateRenderedWords(captionText, text, cue?.ruby);
   }
 
   function captionBounds() {
@@ -320,6 +327,15 @@
     const left = Math.max(0, rect.left);
     const top = Math.max(0, rect.top);
     return { left, top, width: Math.min(innerWidth, rect.right) - left, height: Math.min(innerHeight, rect.bottom) - top };
+  }
+
+  function annotatedParts(text) {
+    if (!text || !vocabulary) return [{ segment: text, status: null }];
+    const japanese = language.split('-')[0] === 'ja';
+    const parsed = parsedTrack.get(text);
+    if (japanese && !parsed) return [{ segment: text, status: null }];
+    return Array.from(japanese ? yomitanWords(parsed, vocabulary)
+      : subtitleWords(text, vocabulary, new Intl.Segmenter(language, { granularity: 'word' })));
   }
 
   function renderWords(text, captionLanguage = language) {
@@ -349,6 +365,7 @@
 
   function refresh(cueChanged = false) {
     syncVideo();
+    syncCatch();
     updateClock();
     toggle.hidden = !activeVideo;
     if (!activeVideo) panel.hidden = true;
@@ -392,6 +409,10 @@
       title: playbackTitle(),
       url: location.href, time: element.currentTime, rate: element.playbackRate, language,
       sentence: cue?.text || '',
+      annotate: annotate.checked,
+      sentenceParts: cue ? (vocabulary && !parsedTrack.has(cue.text)
+        ? Array.from(subtitleWords(cue.text, vocabulary, new Intl.Segmenter(language, { granularity: 'word' })))
+        : annotatedParts(cue.text)) : undefined,
       target: parsedTrack.has(cue?.text)
         ? yomitanWords(parsedTrack.get(cue.text), vocabulary).find(part => part.status === 'new' || part.status === 'learning')?.segment || ''
         : undefined,
@@ -433,8 +454,20 @@
     if (duration) toastTimer = setTimeout(() => { notice.hidden = true; }, duration);
   }
 
+  async function saveCaptionPreferences(preferences) {
+    try {
+      const reply = await chrome.runtime.sendMessage({
+        destination: 'background', type: 'save-caption-preferences', ...preferences
+      });
+      const error = reply?.error || reply?.value?.fileError;
+      if (error) console.warn('Megaku:', `Đã lưu cài đặt trong Chrome. Chưa ghi được JSON: ${error}`);
+    } catch (error) {
+      console.warn('Megaku:', error.message);
+    }
+  }
+
   function saveCaptionPosition() {
-    void chrome.storage.local.set({ captionPlacement: 'custom', captionPosition });
+    void saveCaptionPreferences({ captionPlacement: 'custom', captionPosition });
   }
 
   function playbackTitle() { return document.querySelector('meta[property="og:title"]')?.content || document.title; }
@@ -443,9 +476,45 @@
   document.addEventListener('seeking', event => { if (event.target === activeVideo) seekRevision++; }, true);
   const revision = () => `${playerSession}:${trackRevision}`;
 
-  function updateRenderedWords(container, text) {
+  function updateRenderedWords(container, text, ruby) {
     const fragment = renderWords(text);
     const nodes = fragment.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? [...fragment.childNodes] : [fragment];
+    if (ruby?.length) {
+      const result = document.createDocumentFragment();
+      let index = 0;
+      let pos = 0;
+      let offset = 0;
+      function appendUntil(parent, end) {
+        while (pos < end && index < nodes.length) {
+          const source = nodes[index];
+          const value = source.textContent;
+          const count = Math.min(value.length - offset, end - pos);
+          const piece = source.cloneNode(false);
+          piece.textContent = value.slice(offset, offset + count);
+          if (wordTargets.has(source)) wordTargets.set(piece, wordTargets.get(source));
+          parent.append(piece);
+          pos += count;
+          offset += count;
+          if (offset === value.length) {
+            index++;
+            offset = 0;
+          }
+        }
+      }
+      for (const mark of ruby) {
+        appendUntil(result, mark.start);
+        const group = document.createElement('ruby');
+        group.style.rubyPosition = 'over';
+        appendUntil(group, mark.end);
+        const reading = document.createElement('rt');
+        reading.textContent = mark.reading;
+        group.append(reading);
+        result.append(group);
+      }
+      appendUntil(result, text.length);
+      container.replaceChildren(result);
+      return;
+    }
     let current = container.firstChild;
     for (const next of nodes) {
       if (current?.nodeName === next.nodeName) {
@@ -536,13 +605,15 @@
     try {
       const reply = await chrome.runtime.sendMessage({ destination: 'background', type: 'set-vocabulary-status', ...word, status });
       if (reply?.value?.count !== 1) throw new Error(reply?.error || 'Megaku chưa xác nhận thay đổi.');
+      if (!reply.value.fileSaved) console.warn('Megaku: JSON', reply.value.fileError);
+
     } catch (error) { console.warn('Megaku: Không lưu được từ vựng.', error.message); }
   }, true);
 
   const initial = await chrome.runtime.sendMessage({ destination: 'background', type: 'initialize-local-data' });
   if (initial?.error) console.warn('Megaku:', initial.error);
   await loadVocabulary();
-  const stored = await chrome.storage.local.get(['captionPlacement', 'captionStyle', 'captionPosition']);
+  const stored = await chrome.storage.local.get(['captionPlacement', 'captionStyle', 'captionPosition', 'catchPrime']);
   if (Array.from(placement.options).some(option => option.value === stored.captionPlacement)) placement.value = stored.captionPlacement;
   if (Number.isFinite(stored.captionPosition?.x) && Number.isFinite(stored.captionPosition?.y)) captionPosition = stored.captionPosition;
   const sizeInput = shadow.querySelector('#captionSize');
@@ -572,7 +643,7 @@
   loadCaptionStyle(stored.captionStyle ?? {});
   for (const input of [sizeInput, fontInput, colorInput, backgroundColorInput, backgroundInput]) {
     input.oninput = () => { applyCaptionStyle(); positionCaption(); };
-    input.onchange = () => { void chrome.storage.local.set({ captionStyle: applyCaptionStyle() }); };
+    input.onchange = () => { void saveCaptionPreferences({ captionStyle: applyCaptionStyle() }); };
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -580,10 +651,58 @@
     if (changes.captionStyle) { loadCaptionStyle(changes.captionStyle.newValue ?? {}); positionCaption(); }
   });
   toggle.onclick = () => { panel.hidden = !panel.hidden; refresh(); };
-  placement.onchange = () => { void chrome.storage.local.set({ captionPlacement: placement.value }); refresh(); };
-  annotate.onchange = () => { trackPicker.refreshList(); refresh(); };
+  placement.onchange = () => { void saveCaptionPreferences({ captionPlacement: placement.value }); refresh(); };
+  annotate.onchange = () => { annotationRevision++; trackPicker.refreshList(); refresh();
+    void chrome.runtime.sendMessage({ destination: 'options', type: 'subtitle-changed' }).catch(() => {});
+  };
   offset.oninput = () => refresh();
-  shadow.querySelector('#openVocabulary').textContent = 'Mở Từ vựng';
+  const catchPrime = shadow.querySelector('#catchPrime');
+  const report = shadow.querySelector('#measurement');
+  catchPrime.checked = stored.catchPrime !== false;
+  let catchSession;
+  catchPrime.onchange = () => {
+    void chrome.storage.local.set({ catchPrime: catchPrime.checked });
+    refresh();
+  };
+
+  function syncCatch() {
+    const enabled = catchPrime.checked;
+    if (catchSession && catchSession.video === activeVideo && catchSession.track === loadedTrack &&
+        catchSession.enabled === enabled) return;
+    if (catchSession) {
+      cancelAnimationFrame(catchSession.frame);
+      // The track picker resets the input itself when changing tracks.
+      if (catchSession.enabled && catchSession.track === loadedTrack) offset.value = catchSession.manual;
+    }
+    const video = activeVideo;
+    const session = catchSession = { video, track: loadedTrack, enabled, manual: offset.value };
+    offset.disabled = enabled;
+    report.textContent = enabled ? 'Bật CC cùng ngôn ngữ trên Prime để tự đồng bộ.' : '';
+    if (!enabled || !video || !loadedTrack) return;
+    const probe = MegakuSubtitles.measureDelay(loadedTrack.cues);
+    function sample() {
+      if (session !== catchSession) return;
+      session.frame = requestAnimationFrame(sample);
+      const root = video.closest(primePlayer) || document;
+      const text = Array.from(root.querySelectorAll('.atvwebplayersdk-captions-text'),
+        node => node.textContent).join('');
+      const delay = probe(text, video.currentTime, video.paused || video.seeking || document.hidden);
+      if (delay === undefined) {
+        if (text && session.delay === undefined && !session.detected) {
+          session.detected = true;
+          report.textContent = 'Đang chờ các câu CC khớp với track…';
+        }
+        return;
+      }
+      // Keep the clock stable when Prime paints individual captions slightly late.
+      if (session.delay !== undefined && Math.abs(delay - session.delay) < 0.12) return;
+      session.delay = delay;
+      offset.value = String(delay);
+      report.textContent = 'Đã đồng bộ với Prime · ' + (delay > 0 ? '+' : '') + delay.toFixed(3) + ' s';
+      refresh();
+    }
+    sample();
+  }
   shadow.querySelector('#openVocabulary').onclick = async () => {
     const reply = await chrome.runtime.sendMessage({ destination: 'background', type: 'open-vocabulary' });
     if (reply?.error) console.warn('Megaku:', reply.error);
@@ -626,7 +745,8 @@
           const first = loadedTrack?.cues.findIndex(cue => cue.end + delay > state.time) ?? -1;
           if (first < 0) throw new Error('Cần track phụ đề còn câu thoại để ghi.');
           const cues = loadedTrack.cues.slice(first, first + 10).map(cue => ({
-            start: Math.max(0, cue.start + delay), end: cue.end + delay, text: cue.text, parsed: parsedTrack.get(cue.text)
+            start: Math.max(0, cue.start + delay), end: cue.end + delay, text: cue.text, parsed: parsedTrack.get(cue.text),
+            sentenceParts: annotate.checked ? annotatedParts(cue.text) : undefined
           }));
           const next = loadedTrack.cues[first + cues.length];
           return { ...state, cues, time: cues[0].start, sentence: cues[0].text,
@@ -638,9 +758,13 @@
         case 'subtitle-state': {
           syncVideo();
           if (!activeVideo) return null;
-          return { revision: revision(), title: document.title, time: activeVideo.currentTime,
+          return { revision: revision(), annotationRevision, language, annotate: annotate.checked,
+            title: document.title, time: activeVideo.currentTime,
             offset: Number(offset.value) || 0, label: loadedTrack?.label || '', text: subtitle(activeVideo)?.text || '',
-            status: trackPicker.getStatus(), cues: message.revision === revision() ? undefined : loadedTrack?.cues || [] };
+            status: trackPicker.getStatus(),
+            parts: annotatedParts(subtitle(activeVideo)?.text || ''),
+            cues: message.revision === revision() && message.annotationRevision === annotationRevision
+              ? undefined : (loadedTrack?.cues || []).map(cue => ({ ...cue, parts: annotatedParts(cue.text) })) };
         }
         case 'subtitle-jump': {
           const cue = loadedTrack?.cues[message.index];

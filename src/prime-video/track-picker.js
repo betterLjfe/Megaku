@@ -193,7 +193,7 @@
         const minutes = String(Math.floor(time / 60)).padStart(2, '0');
         const seconds = String(time % 60).padStart(2, '0');
         const words = document.createElement('span');
-        updateRenderedWords(words, cue.text);
+        updateRenderedWords(words, cue.text, cue.ruby);
         jump.append(`${minutes}:${seconds}  `, words);
         jump.onclick = () => {
           const video = getVideo();
@@ -213,7 +213,7 @@
       if (!list.childElementCount) return preview.ontoggle();
       for (let index = 0; index < list.children.length; index++) {
         const words = list.children[index].firstElementChild.lastElementChild;
-        updateRenderedWords(words, loaded.cues[index].text);
+        updateRenderedWords(words, loaded.cues[index].text, loaded.cues[index].ruby);
       }
     }
 

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Megaku - Cấp quyền lưu JSON</title>
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="folder-access-entry.js"></script>
+</head>
+<body>
+  <main style="max-width: 760px; margin: 40px auto; padding: 20px">
+    <section id="folderSetup" aria-labelledby="folderSetupTitle">
+      <h1 id="folderSetupTitle">Chọn thư mục lưu JSON</h1>
+      <p>Bấm nút bên dưới, chọn thư mục muốn lưu, rồi cho phép Megaku ghi dữ liệu.</p>
+      <p>Thư mục gợi ý: <code id="folderSetupPath"></code></p>
+      <button id="grantFolderAccess" type="button" class="primary">Chọn thư mục và cấp quyền ghi</button>
+      <p id="folderSetupStatus" role="status">Đang chuẩn bị nút chọn thư mục… Nếu dòng này không đổi sau khi bấm, script của trang chưa chạy.</p>
+    </section>
+    <p id="backupStatus" role="status"></p>
+    <button id="backupFolder" type="button">Chọn thư mục khác</button>
+    <button id="renewBackupAccess" type="button" hidden>Cấp lại quyền ghi</button>
+    <p><a href="index.html#vocabulary">Mở Megaku</a></p>
+  </main>
+</body>
+</html>

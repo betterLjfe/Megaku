@@ -1,5 +1,4 @@
 import { normalizeWord, vocabularyIndex, vocabularyLabels as labels } from '../shared/vocabulary.js';
-import { backupFolder, isVocabularyFolder, vocabularyFolderPath } from '../shared/backup-folder.js';
 
 const formatCount = new Intl.NumberFormat('vi-VN');
 const pageSize = 48;
@@ -8,10 +7,6 @@ export function setupVocabularyPanel(stored, request) {
   const input = document.getElementById('words');
   const exportButton = document.getElementById('exportWords');
   const status = document.getElementById('wordStatus');
-  const folderButton = document.getElementById('backupFolder');
-  const renewButton = document.getElementById('renewBackupAccess');
-  const backupStatus = document.getElementById('backupStatus');
-  backupStatus.textContent = `Thư mục ghi JSON của Megaku là ${vocabularyFolderPath}.`;
   const chart = document.getElementById('wordChart');
   const total = document.getElementById('wordTotal');
   const episodeNote = document.getElementById('episodeWordStatus');
@@ -126,54 +121,6 @@ export function setupVocabularyPanel(stored, request) {
     }
   };
 
-  async function syncFolder(folder) {
-    const { fileSaved, fileError } = await request('sync-vocabulary-file');
-    backupStatus.textContent = fileSaved
-      ? `Đã đồng bộ với JSON trong ${vocabularyFolderPath}.`
-      : `Chưa ghi được JSON. ${fileError}`;
-    renewButton.hidden = await folder.queryPermission({ mode: 'readwrite' }) === 'granted';
-  }
-
-  folderButton.hidden = typeof window.showDirectoryPicker !== 'function';
-  if (!folderButton.hidden) {
-    let selectedFolder;
-    void backupFolder().then(async folder => {
-      if (!folder) return;
-      selectedFolder = folder;
-      const writable = await folder.queryPermission({ mode: 'readwrite' }) === 'granted';
-      renewButton.hidden = writable;
-      if (!writable) {
-        backupStatus.textContent = `Cấp lại quyền ghi cho ${vocabularyFolderPath}.`;
-        return;
-      }
-      backupStatus.textContent = await isVocabularyFolder(folder)
-        ? `Megaku ghi JSON vào ${vocabularyFolderPath}.`
-        : `Chọn đúng thư mục ${vocabularyFolderPath}.`;
-    }).catch(error => { backupStatus.textContent = error.message; });
-    folderButton.onclick = async () => {
-      try {
-        const folder = await window.showDirectoryPicker({ mode: 'readwrite', id: 'megaku-vocabulary', startIn: 'desktop' });
-        if (!await isVocabularyFolder(folder)) throw new Error(`Chọn đúng thư mục ${vocabularyFolderPath}.`);
-        await backupFolder(folder);
-        selectedFolder = folder;
-        await syncFolder(folder);
-      } catch (error) {
-        if (error.name !== 'AbortError') backupStatus.textContent = error.message;
-      }
-    };
-    renewButton.onclick = async () => {
-      const folder = selectedFolder;
-      if (!folder) return;
-      try {
-        const permission = await folder.requestPermission({ mode: 'readwrite' });
-        if (permission === 'granted') await syncFolder(folder);
-        else backupStatus.textContent = `Chrome chưa cấp quyền ghi vào ${folder.name}.`;
-      } catch (error) {
-        backupStatus.textContent = error.message;
-      }
-    };
-  }
-
   search.oninput = () => { page = 0; renderList(); };
   previous.onclick = () => { page--; renderList(); };
   next.onclick = () => { page++; renderList(); };
@@ -182,7 +129,7 @@ export function setupVocabularyPanel(stored, request) {
     try {
       const { fileSaved, fileError } = await request('export-vocabulary-file');
       status.textContent = fileSaved
-        ? `Đã ghi megaku-word.json vào ${vocabularyFolderPath}.`
+        ? `Đã ghi megaku-word.json vào thư mục đã chọn.`
         : `Chưa xuất được JSON. ${fileError}`;
     } catch (error) {
       status.textContent = error.message;
@@ -191,11 +138,69 @@ export function setupVocabularyPanel(stored, request) {
     }
   };
 
+  const dateInput = document.getElementById('journalDate');
+  const journalStatus = document.getElementById('journalStatus');
+  const statesByLabel = new Map();
+  for (const [state, label] of Object.entries(labels)) {
+    statesByLabel.set(label, state);
+    journalStatus.add(new Option(label, state));
+  }
+  const dayFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full' });
+  const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  });
+  let logEntries = stored.vocabularyLog ?? [];
+  function localDay(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('-');
+  }
+  function renderLog() {
+    if (!dateInput.value) dateInput.value = localDay(new Date());
+    const selectedDay = dateInput.value;
+    document.getElementById('journalDay').textContent = dayFormat.format(new Date(selectedDay + 'T12:00:00'));
+    const body = document.getElementById('vocabularyLog');
+    const rows = document.createDocumentFragment();
+    for (let index = logEntries.length - 1; index >= 0; index--) {
+      const entry = logEntries[index];
+      const separator = entry.indexOf('  ');
+      const date = new Date(entry.slice(0, separator));
+      if (localDay(date) !== selectedDay) continue;
+      const detail = entry.slice(separator + 2);
+      const parts = /^(.*) · ([^.]+)\. (.*)$/u.exec(detail);
+      const state = statesByLabel.get(parts?.[2]);
+      if (journalStatus.value && journalStatus.value !== state) continue;
+      const row = document.createElement('tr');
+      if (state) row.className = state;
+      for (const value of [dateTimeFormat.format(date), parts?.[1] ?? detail, parts?.[2] ?? '', parts?.[3] ?? '']) {
+        row.insertCell().textContent = value;
+      }
+      rows.append(row);
+    }
+    if (!rows.childElementCount) {
+      const row = document.createElement('tr');
+      const cell = row.insertCell();
+      cell.colSpan = 4;
+      cell.textContent = journalStatus.value
+        ? 'Không có mục nhật ký với trạng thái này trong ngày đã chọn.'
+        : 'Không có mục nhật ký cho ngày này.';
+      rows.append(row);
+    }
+    body.replaceChildren(rows);
+  }
+  dateInput.onchange = renderLog;
+  journalStatus.onchange = renderLog;
+
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.vocabularyLog) {
+      logEntries = changes.vocabularyLog.newValue ?? [];
+      renderLog();
+    }
     if (area === 'local' && (changes.vocabulary || changes.vocabularyRows)) {
       void chrome.storage.local.get(['vocabulary', 'vocabularyRows']).then(render);
     }
   });
+  renderLog();
   render(stored);
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id === chrome.runtime.id && message.destination === 'options' &&
