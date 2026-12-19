@@ -196,7 +196,7 @@ async function dialogueTargets(lines, language, vocabulary) {
     if (sentenceParts.length) sentenceParts.push({ segment: '\n' });
     const parts = japanese ? yomitanWords(line.parsed, vocabulary) : subtitleWords(line.text, vocabulary, segmenter);
     for (const part of parts) {
-      sentenceParts.push({ segment: part.segment, status: part.status });
+      sentenceParts.push({ segment: part.segment, status: part.status, forms: part.forms });
       if (part.status !== 'new' && part.status !== 'learning') continue;
       const word = part.forms?.find(form => vocabulary.words.has(normalizeWord(form))) ?? part.forms?.[0] ?? part.segment;
       targets.set(normalizeWord(word), word);

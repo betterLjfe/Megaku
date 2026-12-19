@@ -1,4 +1,5 @@
-import { buildFields } from '../shared/mining.js';
+import { buildFields, unknownTerms } from '../shared/mining.js';
+import { lookupGlossary } from './glossary.js';
 
 export async function anki(action, params = {}, settings = {}) {
   let response;
@@ -49,9 +50,10 @@ export async function sendNote(draft, settings) {
     audio: audio ? `megaku-${draft.id}.webm` : null,
     image: draft.image ? `megaku-${draft.id}.jpg` : null
   };
+  const glossary = await lookupGlossary(unknownTerms(names, mapping, draft));
   const note = {
     deckName: settings.deck, modelName: settings.model,
-    fields: buildFields(names, mapping, draft, filenames),
+    fields: buildFields(names, mapping, draft, filenames, glossary),
     tags: ['megaku', tag], options: { allowDuplicate: true }
   };
   if (!note.fields[names[0]]) throw new Error(`Trường đầu tiên (${names[0]}) cần có nội dung.`);
@@ -60,7 +62,7 @@ export async function sendNote(draft, settings) {
       filename: filenames[type], data: attachment.data
     }, settings) || filenames[type];
   }
-  note.fields = buildFields(names, mapping, draft, filenames);
+  note.fields = buildFields(names, mapping, draft, filenames, glossary);
   const id = await anki('addNote', { note }, settings);
   if (!id) throw new Error('Anki chưa trả mã thẻ. Thử gửi lại từ bản nháp.');
   return id;

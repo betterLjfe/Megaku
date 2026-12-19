@@ -1,3 +1,5 @@
+import { normalizeWord } from './vocabulary.js';
+
 export const defaults = {
   deck: 'Default', model: 'Basic', apiKey: '', mode: 'audio', language: 'ja',
   fields: { sentence: 'Front', target: '', source: 'Back', media: 'Back', image: '' }
@@ -6,7 +8,7 @@ export const defaults = {
 export const draftKey = id => `draft:${id}`;
 export const recordingMode = mode => mode === 'text' ? 'text' : 'audio';
 
-const html = value => String(value).replace(/[&<>"']/g, char => ({
+export const html = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char])).replace(/\r?\n/g, '<br>');
 
@@ -26,8 +28,26 @@ function sentenceHtml({ sentence, sentenceParts }) {
   }).join('');
 }
 
-export function buildFields(names, mapping, draft, { audio, image }) {
+export function unknownTerms(names, mapping, draft) {
+  const partsFromSentence = draft.sentenceParts;
+  if (names.includes('UnknownWords') && !Object.values(mapping).includes('UnknownWords') &&
+      Array.isArray(partsFromSentence) && partsFromSentence.map(part => part.segment).join('') === draft.sentence) {
+    const words = new Map();
+    for (const { segment, status, forms } of partsFromSentence) {
+      if (status !== 'new' || !Array.isArray(forms)) continue;
+      const word = forms[0] || segment;
+      const key = normalizeWord(word);
+      if (key && !words.has(key)) words.set(key, word);
+    }
+    return [...words.values()];
+  }
+  return [];
+}
+
+export function buildFields(names, mapping, draft, { audio, image }, glossary) {
   const fields = Object.fromEntries(names.map(name => [name, '']));
+  const terms = unknownTerms(names, mapping, draft);
+  if (terms.length) fields.UnknownWords = glossary || html(terms.join('\n'));
   const parts = {
     sentence: sentenceHtml(draft),
     target: html(draft.target || ''),

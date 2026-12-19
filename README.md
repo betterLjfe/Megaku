@@ -50,6 +50,12 @@ Mở `chrome://extensions/shortcuts` để kiểm tra hoặc gán lại **Ctrl+S
 | Nhớ vĩnh viễn | `Ctrl+C`, khi rê chuột lên từ |
 | Bỏ qua | `Ctrl+V`, khi rê chuột lên từ |
 
+## Hiện từ chưa biết trên mặt sau thẻ Anki
+
+Thêm trường `UnknownWords` vào loại ghi chú trước khi dùng mẫu [mặt sau](anki/back.html). Không gán trường này cho mục khác trong cài đặt Megaku. Tải lại tiện ích và trang Prime Video sau khi cập nhật mã.
+
+Khi ghi câu hoặc đoạn thoại tiếng Nhật, Megaku tự điền các từ Yomitan nhận diện có trạng thái `new`, mỗi từ một lần. Megaku tra `/termEntries` để lấy cách đọc, tên từ điển và nghĩa. Nếu không tra được nghĩa, thẻ vẫn giữ từ đó. Mở **未習語** dưới **ヒント** để xem danh sách. Mục này ẩn khi trường trống. Thẻ cũ không tự cập nhật.
+
 ## Ghi đoạn thoại vào Anki
 
 1. Mở tập phim, chờ Megaku nạp track phụ đề. Để ghi từ tiếng Nhật, bật Yomitan API và chọn **Ngôn ngữ phụ đề → Tiếng Nhật**.
