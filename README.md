@@ -1,5 +1,9 @@
 # Megaku
 
+Trên **YouTube**, Megaku thử tải track đang chọn hoặc track mặc định của video. Mở **Megaku CC** ở góc trên bên phải để đổi ngôn ngữ hoặc xem danh sách câu. Nếu YouTube chưa trả về tệp, bật CC gốc để Megaku nhận phụ đề khi trình phát tải chúng.
+
+Trên **YouTube, Netflix và U-NEXT** (video.unext.jp), nếu chưa tải được cả track, bật CC gốc rồi dùng **Alt+Shift+M** khi câu đang hiện để ghi một câu. Megaku đọc chữ từ trình phát hoặc track văn bản đang bật của trình duyệt. Nếu không nhận được chữ, hãy mở **CC** và nạp SRT, VTT hoặc TTML. Cần tệp có mốc thời gian để xem danh sách câu, phân tích cả tập và ghi nhiều câu. Nội dung được bảo vệ có thể cho ảnh đen hoặc âm thanh im lặng.
+
 Chrome extension để đọc phụ đề Prime Video, đánh dấu từ vựng và ghi âm thanh, ảnh cùng câu thoại vào bộ thẻ Anki đã có. Có thể ghi một câu hoặc gom tối đa 10 câu phụ đề vào một ghi chú. Nạp trực tiếp thư mục mã nguồn bằng **Load unpacked**.
 
 **Megaku biết từ nào đang được rê chuột bằng cách tách câu phụ đề trước.** Khi cài đặt ngôn ngữ là tiếng Nhật, Megaku lấy ranh giới từ và dạng từ điển từ Yomitan API, rồi đặt mỗi từ vào một phần tử riêng trên trang. Lúc bấm phím tắt, Megaku lấy từ đã gắn với phần tử dưới con trỏ. [Luồng nhận diện từ và xử lý phím tắt](#megaku-nhận-diện-từ-tiếng-nhật-như-thế-nào)

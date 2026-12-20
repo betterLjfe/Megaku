@@ -130,7 +130,7 @@ async function updateSubtitles() {
       annotationRevision: subtitleState?.annotationRevision
     });
     if (!state) {
-      resetSubtitles('Mở hoặc tải lại tab Prime Video rồi phát tập phim để xem phụ đề.');
+      resetSubtitles('Mở hoặc tải lại tab video rồi phát tập phim để xem phụ đề.');
       return;
     }
     if (state.cues) showSubtitleTrack(state);
@@ -143,11 +143,11 @@ async function updateSubtitles() {
       renderSubtitleWords(subtitleNow, text, state.parts, state);
     }
     subtitleState = state;
-    subtitleNow.hidden = !subtitleRows.length;
+    subtitleNow.hidden = !subtitleRows.length && !text;
     subtitleFollowLabel.hidden = !subtitleRows.length;
     setSubtitleText(subtitleStatus, subtitleRows.length
       ? `${state.title} · ${state.label}`
-      : state.status || 'Chờ Megaku tải tệp hoặc chọn phụ đề trong bảng CC trên tab Prime Video.');
+      : state.status || 'Chờ Megaku tải tệp hoặc chọn phụ đề trong bảng CC trên tab video.');
     highlightSubtitles(state);
   } catch (error) {
     setSubtitleText(subtitleStatus, error.message);

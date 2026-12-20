@@ -1,3 +1,8 @@
+html[data-megaku-subtitles] .ytp-caption-window-container,
+html[data-megaku-subtitles] .player-timedtext-text-container,
+html[data-megaku-subtitles] .vjs-text-track-display,
+html[data-megaku-subtitles] .shaka-text-container,
+html[data-megaku-subtitles] [data-testid="subtitle"],
 html[data-megaku-subtitles] .atvwebplayersdk-captions-text {
   opacity: 0 !important;
 }
@@ -103,52 +108,3 @@ video[data-megaku-subtitles]::cue {
 .megaku-caption-text .new { text-decoration-color: #ff646b; }
 .megaku-caption-text .learning { text-decoration-color: #ffd75b; }
 .megaku-caption-text .remembered { text-decoration-color: #63e79a; }
-
-.megaku-word-panel {
-  position: fixed;
-  z-index: 2147483646;
-  top: 76px;
-  left: 20px;
-  width: min(380px, calc(100vw - 40px));
-  max-height: 70vh;
-  overflow: auto;
-  padding: 16px;
-  border: 1px solid #607a6d;
-  border-radius: 10px;
-  background: #17211e;
-  color: #f4f7f5;
-  font: 14px/1.5 system-ui, sans-serif;
-}
-
-.megaku-word-panel[hidden] {
-  display: none;
-}
-
-.megaku-word-panel>div:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.megaku-word-panel button {
-  padding: 5px 9px;
-  border: 1px solid #607a6d;
-  border-radius: 8px;
-  background: #1d3029;
-  color: inherit;
-  cursor: pointer;
-}
-
-.megaku-word-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.megaku-word-list span {
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #2b4b3d;
-}

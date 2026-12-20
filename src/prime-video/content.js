@@ -1,5 +1,6 @@
 (async () => {
   const { episodeVocabulary, normalizeWord, subtitleWords, vocabularyIndex, yomitanEpisode, yomitanWords } = await import(chrome.runtime.getURL('src/shared/vocabulary.js'));
+  const live = MegakuLiveCaptions.create(location.hostname);
   const primeHost = /(^|\.)primevideo\.com$/.test(location.hostname);
   const primePlayer = '#dv-web-player, .atvwebplayersdk-player-container';
   const playerSession = crypto.randomUUID();
@@ -35,6 +36,7 @@
   };
 
   const host = document.createElement('div');
+  host.id = 'megaku-player-controls';
   const shadow = host.attachShadow({ mode: 'closed' });
   shadow.innerHTML = `
     <style>
@@ -71,13 +73,13 @@
     <button id="toggle" title="Phụ đề Megaku" aria-expanded="false" hidden>CC</button>
     <div class="panel" hidden>
       <div id="trackStatus" role="status"></div>
-      <select id="primeTracks" aria-label="Tệp phụ đề từ Prime" hidden></select>
+      <select id="primeTracks" aria-label="Tệp phụ đề" hidden></select>
       <div class="file-picker">
         <input id="file" type="file" accept=".srt,.vtt,.ttml,.ttml2,.dfxp,.xml">
         <label for="file">Nạp tệp phụ đề</label>
       </div>
       <label>Độ trễ (giây) <input id="offset" type="number" step="0.001" value="0"></label>
-      <label><input id="catchPrime" type="checkbox"> Catch · Tự đồng bộ với CC Prime</label>
+      <label><input id="catchPrime" type="checkbox"> Catch · Tự đồng bộ với CC gốc</label>
       <output id="measurement" style="white-space:pre-wrap"></output>
       <button id="clear" type="button" hidden>Bỏ track</button>
       <button id="exportSrt" type="button" hidden>Xuất SRT</button>
@@ -85,7 +87,7 @@
       <label>Vị trí phụ đề <select id="placement">
         <option value="bottom">Mép dưới khung phim</option><option value="top">Mép trên khung phim</option>
         <option value="custom">Vị trí tự chọn</option><option value="panel">Trong bảng CC</option>
-        <option value="off">Ẩn Megaku, dùng phụ đề Prime</option>
+        <option value="off">Ẩn Megaku, dùng phụ đề gốc</option>
       </select></label>
       <details><summary>Giao diện phụ đề</summary>
         <label>Cỡ chữ (px) <input id="captionSize" type="number" min="12" max="60" placeholder="Tự động"></label>
@@ -105,7 +107,7 @@
         <div>Ctrl + V =&gt; Bỏ qua</div>
       </details>
       <div id="episodeVocabulary" role="status" hidden></div>
-      <button id="openVocabulary" type="button">Từ chưa gặp trong tập</button>
+      <button id="openMegaku" type="button">Mở Megaku</button>
       <details id="preview" hidden><summary>Danh sách câu phụ đề</summary><ol id="cues"></ol></details>
     </div>
     <div class="notice" role="status" hidden></div>`;
@@ -132,20 +134,6 @@
   captionCopy.append(captionText);
   captionBox.append(captionHandle, captionCopy);
   const episodeSummary = shadow.querySelector('#episodeVocabulary');
-  const wordPanel = document.createElement('div');
-  wordPanel.className = 'megaku-word-panel';
-  wordPanel.hidden = true;
-  const wordHeader = document.createElement('div');
-  const wordTitle = document.createElement('strong');
-  wordTitle.textContent = 'Từ chưa gặp trong tập';
-  const wordClose = document.createElement('button');
-  wordClose.type = 'button';
-  wordClose.textContent = 'Đóng';
-  wordClose.onclick = () => { wordPanel.hidden = true; };
-  wordHeader.append(wordTitle, wordClose);
-  const wordList = document.createElement('div');
-  wordList.className = 'megaku-word-list';
-  wordPanel.append(wordHeader, wordList);
   const formatCount = new Intl.NumberFormat('vi-VN');
   const trackPicker = MegakuTrackPicker.create(shadow, {
     getVideo: () => {
@@ -153,6 +141,7 @@
       return activeVideo;
     },
     getLanguage: () => language,
+    live: Boolean(live),
     onStatus: () => queueMicrotask(refresh),
     onTrack: track => {
       loadedTrack = track;
@@ -188,12 +177,6 @@
     episodeSummary.textContent = episodeCounts?.total
       ? `Chưa gặp: ${formatCount.format(episodeCounts.newCount)}/${formatCount.format(episodeCounts.total)}`
       : episodeCounts ? 'Track phụ đề này không có từ để đối chiếu.' : analysisError;
-    wordList.replaceChildren(...(episodeCounts?.newWords || []).map(word => {
-      const item = document.createElement('span');
-      item.textContent = word;
-      return item;
-    }));
-    if (!episodeCounts) wordPanel.hidden = true;
     if (previous || episodeCounts) {
       void chrome.runtime.sendMessage({ destination: 'options', type: 'episode-vocabulary-changed' }).catch(() => {});
     }
@@ -240,7 +223,7 @@
   function video() {
     const candidates = [...document.querySelectorAll('video')].flatMap(element => {
       const player = element.closest(primePlayer);
-      if ((!primeHost && !player) || element.readyState < 1 || getComputedStyle(element).visibility === 'hidden') return [];
+      if ((live ? !live.accepts(element) : !primeHost && !player) || element.readyState < 1 || getComputedStyle(element).visibility === 'hidden') return [];
       const rect = element.getBoundingClientRect();
       const width = Math.min(rect.right, innerWidth) - Math.max(rect.left, 0);
       const height = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
@@ -252,7 +235,8 @@
   }
 
   function subtitle(element, includeRecent = false) {
-    if (!element || !loadedTrack) return null;
+    if (!element) return null;
+    if (!loadedTrack) return live?.current(element, includeRecent) || null;
     return MegakuSubtitles.current(loadedTrack.cues, element.currentTime, Number(offset.value) || 0, includeRecent);
   }
 
@@ -286,6 +270,7 @@
       if (source) activeSource = source;
       return;
     }
+    live?.reset();
     activeVideo?.removeAttribute('data-megaku-subtitles');
     activeVideo = element;
     activePage = page;
@@ -305,7 +290,6 @@
     const fullscreen = document.fullscreenElement;
     const parent = fullscreen && fullscreen !== activeVideo ? fullscreen : document.documentElement;
     if (host.parentNode !== parent) parent.append(host);
-    if (wordPanel.parentNode !== parent) parent.append(wordPanel);
     const captionParent = placement.value === 'panel' ? host : parent;
     if (captionBox.parentNode !== captionParent) captionParent.append(captionBox);
   }
@@ -369,22 +353,22 @@
     updateClock();
     toggle.hidden = !activeVideo;
     if (!activeVideo) panel.hidden = true;
-    toggle.textContent = 'CC';
+    toggle.textContent = location.hostname === 'CC';
     toggle.dataset.needsFile = String(!loadedTrack && panel.hidden);
     toggle.setAttribute('aria-label', 'Phụ đề Megaku');
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
     const where = placement.value;
     const inPanel = where === 'panel';
     captionBox.dataset.placement = where;
-    const showMegaku = Boolean(activeVideo && loadedTrack && document.fullscreenElement !== activeVideo &&
-      where !== 'off' && (!inPanel || !panel.hidden));
     const cue = subtitle(activeVideo);
+    const showMegaku = Boolean(activeVideo && (loadedTrack || cue) && document.fullscreenElement !== activeVideo &&
+      where !== 'off' && (!inPanel || !panel.hidden));
     if (activeVideo || !notice.hidden) mount();
     renderCaption(showMegaku ? cue : null, showMegaku && !inPanel && !panel.hidden);
     positionCaption();
     document.documentElement.toggleAttribute('data-megaku-subtitles', showMegaku);
     activeVideo?.toggleAttribute('data-megaku-subtitles', showMegaku);
-    trackPicker.preload();
+    if (activeVideo) trackPicker.preload();
     const update = JSON.stringify([Boolean(activeVideo), trackRevision, clockOffset, trackPicker.getStatus(), cue]);
     if (cueChanged || update !== lastSubtitleUpdate) {
       lastSubtitleUpdate = update;
@@ -395,11 +379,12 @@
   function snapshot() {
     syncVideo();
     const element = activeVideo;
-    if (!element) throw new Error('Mở một tập phim trên Prime Video rồi thử lại.');
-    if (!loadedTrack) {
+    if (!element) throw new Error('Mở video rồi thử lại.');
+    if (!loadedTrack && !subtitle(element, true)) {
       panel.hidden = false;
       refresh();
-      throw new Error('Chờ Megaku tải tệp phụ đề hoặc chọn tệp trong bảng CC trước khi ghi câu.');
+      throw new Error(live ? 'Bật CC và ghi khi câu đang hiện hoặc nạp tệp phụ đề.'
+        : 'Chờ Megaku tải tệp phụ đề hoặc chọn tệp trong bảng CC trước khi ghi câu.');
     }
     const cue = subtitle(element, true);
     const rect = element.getBoundingClientRect();
@@ -433,7 +418,7 @@
       const finish = () => { clearTimeout(timer); resolve(); };
       const timer = setTimeout(() => {
         element.removeEventListener('seeked', finish);
-        reject(new Error('Prime Video không tua kịp để ghi đoạn này.'));
+        reject(new Error('Trình phát không tua kịp để ghi đoạn này.'));
       }, 2500);
       element.addEventListener('seeked', finish, { once: true });
       try {
@@ -610,8 +595,9 @@
     } catch (error) { console.warn('Megaku: Không lưu được từ vựng.', error.message); }
   }, true);
 
-  const initial = await chrome.runtime.sendMessage({ destination: 'background', type: 'initialize-local-data' });
-  if (initial?.error) console.warn('Megaku:', initial.error);
+  void chrome.runtime.sendMessage({ destination: 'background', type: 'initialize-local-data' })
+    .then(initial => { if (initial?.error) console.warn('Megaku:', initial.error); })
+    .catch(error => console.warn('Megaku:', error.message));
   await loadVocabulary();
   const stored = await chrome.storage.local.get(['captionPlacement', 'captionStyle', 'captionPosition', 'catchPrime']);
   if (Array.from(placement.options).some(option => option.value === stored.captionPlacement)) placement.value = stored.captionPlacement;
@@ -677,14 +663,14 @@
     const video = activeVideo;
     const session = catchSession = { video, track: loadedTrack, enabled, manual: offset.value };
     offset.disabled = enabled;
-    report.textContent = enabled ? 'Bật CC cùng ngôn ngữ trên Prime để tự đồng bộ.' : '';
+    report.textContent = enabled ? 'Bật CC cùng ngôn ngữ trên trình phát để tự đồng bộ.' : '';
     if (!enabled || !video || !loadedTrack) return;
     const probe = MegakuSubtitles.measureDelay(loadedTrack.cues);
     function sample() {
       if (session !== catchSession) return;
       session.frame = requestAnimationFrame(sample);
       const root = video.closest(primePlayer) || document;
-      const text = Array.from(root.querySelectorAll('.atvwebplayersdk-captions-text'),
+      const text = live ? live.read(video) : Array.from(root.querySelectorAll('.atvwebplayersdk-captions-text'),
         node => node.textContent).join('');
       const delay = probe(text, video.currentTime, video.paused || video.seeking || document.hidden);
       if (delay === undefined) {
@@ -698,28 +684,22 @@
       if (session.delay !== undefined && Math.abs(delay - session.delay) < 0.12) return;
       session.delay = delay;
       offset.value = String(delay);
-      report.textContent = 'Đã đồng bộ với Prime · ' + (delay > 0 ? '+' : '') + delay.toFixed(3) + ' s';
+      report.textContent = 'Đã đồng bộ với CC gốc · ' + (delay > 0 ? '+' : '') + delay.toFixed(3) + ' s';
       refresh();
     }
     sample();
   }
-  shadow.querySelector('#openVocabulary').onclick = async () => {
-    const reply = await chrome.runtime.sendMessage({ destination: 'background', type: 'open-vocabulary' });
+  shadow.querySelector('#openMegaku').onclick = async () => {
+    const reply = await chrome.runtime.sendMessage({ destination: 'background', type: 'open-megaku' });
     if (reply?.error) console.warn('Megaku:', reply.error);
   };
-  const openSubtitles = document.createElement('button');
-  openSubtitles.textContent = 'Phụ đề đang phát';
-  openSubtitles.onclick = () => chrome.runtime.sendMessage({ destination: 'background', type: 'open-subtitles' });
-  shadow.querySelector('#openVocabulary').after(openSubtitles);
-  const openWords = document.createElement('button');
-  openWords.textContent = 'Từ chưa gặp trong tập';
-  openWords.onclick = () => { wordPanel.hidden = !wordPanel.hidden; mount(); };
-  openSubtitles.after(openWords);
-  if (primeHost || /\/(?:gp\/video|Amazon-Video|primevideo|dp)\b/i.test(location.pathname)) {
+  if (live || primeHost || /\/(?:gp\/video|Amazon-Video|primevideo|dp)\b/i.test(location.pathname)) {
     for (const name of ['loadedmetadata', 'play', 'emptied', 'seeking', 'seeked', 'ended']) {
       document.addEventListener(name, event => {
         if (!(event.target instanceof HTMLVideoElement)) return;
-        if (name === 'emptied' && event.target === episodeVideo) {
+        if (event.target === activeVideo && ['seeking', 'emptied'].includes(name)) live?.reset();
+        if (event.target === episodeVideo && (name === 'emptied' ||
+            (name === 'loadedmetadata' && trackPicker.hasNextEpisode()))) {
           episodeVideo = null;
           activeSource = undefined;
           trackPicker.reset(MegakuEpisodePage() === activePage);
@@ -731,6 +711,24 @@
     document.addEventListener('visibilitychange', () => refresh());
     window.addEventListener('resize', positionCaption);
     window.navigation?.addEventListener('currententrychange', () => refresh());
+    if (live) {
+      document.addEventListener('yt-navigate-finish', () => refresh());
+      document.addEventListener('yt-player-updated', () => refresh());
+      // A reused player can become visible after both navigation and play events.
+      setInterval(() => {
+        if (document.hidden) return;
+        if (video() !== activeVideo || activePage !== MegakuEpisodePage() ||
+            (activeVideo && (!host.isConnected || activeSource !== (activeVideo.currentSrc || activeVideo.srcObject)))) {
+          refresh();
+        } else if (activeVideo && !loadedTrack) trackPicker.preload();
+      }, 750);
+      // Custom players update caption DOM independently of media events.
+      setInterval(() => {
+        if (!activeVideo || loadedTrack) return;
+        if (!activeVideo.isConnected || activePage !== MegakuEpisodePage()) return refresh();
+        if (live.changed(activeVideo)) refresh();
+      }, 150);
+    }
     trackPicker.start();
     refresh();
   }
@@ -743,7 +741,7 @@
           const state = snapshot();
           const delay = Number(offset.value) || 0;
           const first = loadedTrack?.cues.findIndex(cue => cue.end + delay > state.time) ?? -1;
-          if (first < 0) throw new Error('Cần track phụ đề còn câu thoại để ghi.');
+          if (!loadedTrack || first < 0) throw new Error('Cần track phụ đề còn câu thoại để ghi.');
           const cues = loadedTrack.cues.slice(first, first + 10).map(cue => ({
             start: Math.max(0, cue.start + delay), end: cue.end + delay, text: cue.text, parsed: parsedTrack.get(cue.text),
             sentenceParts: annotate.checked ? annotatedParts(cue.text) : undefined
