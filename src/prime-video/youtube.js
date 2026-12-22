@@ -27,7 +27,7 @@
   function capture(url, data) {
     const source = new URL(url, location.href);
     if (source.origin !== location.origin || source.pathname !== '/api/timedtext' ||
-        !data?.events?.length || data.events.length > 50000) return;
+      !data?.events?.length || data.events.length > 50000) return;
     const id = source.searchParams.get('v');
     if (!id) return;
     cached = { id, events: data.events, language: source.searchParams.get('tlang') || source.searchParams.get('lang') };
@@ -42,7 +42,7 @@
     if (String(input?.url || input).includes('/api/timedtext')) {
       void result.then(async response => {
         if (response.ok) capture(response.url, await response.clone().json());
-      }).catch(() => {});
+      }).catch(() => { });
     }
     return result;
   };

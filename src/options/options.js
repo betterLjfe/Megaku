@@ -1,3 +1,4 @@
+import { populateCaptionFonts } from '../shared/caption-fonts.js';
 import { defaults, recordingMode } from '../shared/mining.js';
 import { setupVocabularyPanel } from './vocabulary-panel.js';
 
@@ -50,7 +51,7 @@ function renderSubtitleWords(element, text, parts, state) {
   element.replaceChildren(...parts.map(({ segment, status }) => {
     const word = document.createElement('span');
     word.textContent = segment;
-    if (['new', 'learning', 'remembered'].includes(status)) word.className = `subtitle-word ${status}`;
+    if (['new', 'learning', 'remembered', 'ignored'].includes(status)) word.className = `subtitle-word ${status}`;
     return word;
   }));
 }
@@ -313,6 +314,7 @@ function renderDraft(draft) {
 }
 
 const captionForm = get('captionSettings');
+populateCaptionFonts(captionForm.elements.font);
 function showCaptionSettings(style = {}) {
   const fields = captionForm.elements;
   fields.size.value = style.size ?? '';

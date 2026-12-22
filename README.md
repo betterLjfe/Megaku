@@ -52,7 +52,7 @@ Mở `chrome://extensions/shortcuts` để kiểm tra hoặc gán lại **Ctrl+S
 | Đang học | `Ctrl+Z`, khi rê chuột lên từ |
 | Đã học | `Ctrl+X`, khi rê chuột lên từ |
 | Nhớ vĩnh viễn | `Ctrl+C`, khi rê chuột lên từ |
-| Bỏ qua | `Ctrl+V`, khi rê chuột lên từ |
+| Địa danh, tên riêng | `Ctrl+V`, khi rê chuột lên từ |
 
 ## Hiện từ chưa biết trên mặt sau thẻ Anki
 
@@ -116,7 +116,7 @@ Rê chuột lên một từ trong phụ đề Megaku hoặc danh sách câu củ
 | `Ctrl+Z` | Đang học |
 | `Ctrl+X` | Đã học |
 | `Ctrl+C` | Nhớ vĩnh viễn |
-| `Ctrl+V` | Bỏ qua |
+| `Ctrl+V` | Địa danh, tên riêng |
 
 Khi đánh dấu từ trên phim, bạn có thể xem trạng thái qua màu gạch chân. Megaku ghi thời điểm UTC, từ, trạng thái và kết quả lưu của 200 lần đánh dấu gần nhất vào `localstorage/megaku-vocabulary.log`. Khi thiếu quyền ghi thư mục, Megaku giữ nhật ký trong Chrome và ghi ra file khi đồng bộ lại sau khi được cấp quyền. Thao tác đánh dấu từ chạy âm thầm. Thông báo kết quả gửi Anki vẫn hiện sau khi ghi câu hoặc đoạn thoại.
 
@@ -128,7 +128,7 @@ Khi Chrome thiếu quyền ghi hoặc JSON có lỗi, Megaku giữ các thao tá
 
 Với phụ đề tiếng Nhật, Megaku dùng Yomitan API tại `http://127.0.0.1:19633` để phân tích phụ đề bằng từ điển Yomitan và đối chiếu dạng chữ, dạng gốc với kho đã nhập. Bật API trong Yomitan, sau đó nạp tệp phụ đề. Các ngôn ngữ khác dùng bộ tách từ của trình duyệt. [Yomitan API](https://github.com/yomidevs/yomitan-api)
 
-Sau khi tải track phụ đề, **Mới trong kho** hiển thị số dạng từ chưa gặp trên tổng số dạng từ khác nhau trong track của tập đang mở. Megaku tính cả từ có trạng thái chưa gặp và từ chưa có trong kho. Chọn một dòng trạng thái để xem và tìm trong danh sách từ tương ứng. Các dòng **Đang học**, **Đã học**, **Nhớ vĩnh viễn** và **Bỏ qua** lấy từ kho đã lưu.
+Sau khi tải track phụ đề, **Mới trong kho** hiển thị số dạng từ chưa gặp trên tổng số dạng từ khác nhau trong track của tập đang mở. Megaku tính cả từ có trạng thái chưa gặp và từ chưa có trong kho. Chọn một dòng trạng thái để xem và tìm trong danh sách từ tương ứng. Các dòng **Đang học**, **Đã học**, **Nhớ vĩnh viễn** và **Địa danh, tên riêng** lấy từ kho đã lưu.
 
 ```json
 [
@@ -143,7 +143,7 @@ Sau khi tải track phụ đề, **Mới trong kho** hiển thị số dạng t�
 | Đang học | Vàng | `status: 2` |
 | Đã học | Xanh | Nhận `status: 3` và `status: 4` khi nhập. Phím tắt ghi `status: 4` |
 | Nhớ vĩnh viễn | Không gạch | `status: 5` |
-| Bỏ qua | Không gạch | Phím tắt ghi `status: 0` và thêm cờ `0` vào `states`. Cờ này được ưu tiên khi đọc |
+| Địa danh, tên riêng | Xanh xám nhạt | Phím tắt ghi `status: 0` và thêm cờ `0` vào `states`. Cờ này được ưu tiên khi đọc |
 
 Có thể bật/tắt **Gạch chân từ vựng** trong bảng phụ đề của tab đang xem. [Mã trạng thái của asbplayer](https://github.com/asbplayer/asbplayer/blob/main/common/settings/settings-dictionary.ts#L89-L104)
 
@@ -172,7 +172,7 @@ Phím quét của Yomitan, thường là **Shift**, mở cửa sổ tra nghĩa c
 3. Chỉ phần tử đã được gắn dữ liệu từ mới kích hoạt phím tắt. Ô nhập liệu, vùng đang dùng bộ gõ và các tổ hợp có thêm `Shift`, `Alt` hoặc `Meta` được bỏ qua. Giữ phím sẽ chỉ lưu một lần. Chữ trong cửa sổ tra nghĩa của Yomitan hoặc danh sách thống kê ở trang **Từ vựng** nằm ngoài phạm vi phím tắt.
 4. Megaku gửi dạng xuất hiện, dạng gốc nếu có và trạng thái mới đến service worker qua thông điệp `set-vocabulary-status`. Worker tìm mục đã lưu theo thứ tự **`token` khớp dạng xuất hiện → `lemmas` chứa dạng xuất hiện → `token` khớp dạng gốc**. Nếu chưa có mục, worker tạo một mục thuộc profile `Default`, dùng dạng gốc nếu có và thêm dạng xuất hiện vào `lemmas`.
 
-Ví dụ, nếu Yomitan nhận `食べた` và trả `食べる` làm dạng gốc, rê chuột trên `食べた` rồi bấm `Ctrl+Z` có thể tạo mục dưới đây khi kho chưa có cả hai dạng. Khi bạn bấm `Ctrl+X` trên cùng từ, Megaku đổi trạng thái của mục đó sang `4`. Bấm `Ctrl+V` ghi cờ bỏ qua, còn chọn một trạng thái học sẽ gỡ cờ này.
+Ví dụ, nếu Yomitan nhận `食べた` và trả `食べる` làm dạng gốc, rê chuột trên `食べた` rồi bấm `Ctrl+Z` có thể tạo mục dưới đây khi kho chưa có cả hai dạng. Khi bạn bấm `Ctrl+X` trên cùng từ, Megaku đổi trạng thái của mục đó sang `4`. Bấm `Ctrl+V` ghi cờ địa danh, tên riêng, còn chọn một trạng thái học sẽ gỡ cờ này.
 
 ```json
 {

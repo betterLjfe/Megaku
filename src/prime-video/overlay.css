@@ -99,7 +99,7 @@ video[data-megaku-subtitles]::cue {
   display: none !important;
 }
 
-.megaku-caption-text :is(.new, .learning, .remembered) {
+.megaku-caption-text :is(.new, .learning, .remembered, .ignored) {
   text-decoration-line: underline;
   text-decoration-thickness: .10em;
   text-underline-offset: .15em;
@@ -108,3 +108,4 @@ video[data-megaku-subtitles]::cue {
 .megaku-caption-text .new { text-decoration-color: #ff646b; }
 .megaku-caption-text .learning { text-decoration-color: #ffd75b; }
 .megaku-caption-text .remembered { text-decoration-color: #63e79a; }
+.megaku-caption-text .ignored { text-decoration-color: #b0c4d2; }

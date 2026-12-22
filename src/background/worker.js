@@ -47,10 +47,12 @@ async function tokenizeSubtitles(texts) {
     index: result.index,
     content: result.content?.map(parts => parts.map(part => ({
       text: part.text,
-      ...(part.headwords && { headwords: part.headwords.flat(Infinity).map(entry => ({
-        term: entry.term,
-        sources: entry.sources?.map(source => ({ matchSource: source.matchSource }))
-      })) })
+      ...(part.headwords && {
+        headwords: part.headwords.flat(Infinity).map(entry => ({
+          term: entry.term,
+          sources: entry.sources?.map(source => ({ matchSource: source.matchSource }))
+        }))
+      })
     })))
   }));
 }
@@ -151,8 +153,8 @@ async function record(tabId, snapshot, session) {
   } catch (error) {
     errors.push(`Âm thanh: ${error.message}`);
   } finally {
-    await recorder('release').catch(() => {});
-    await player(tabId, 'restore').catch(() => {});
+    await recorder('release').catch(() => { });
+    await player(tabId, 'restore').catch(() => { });
   }
   if (errors.length) attachments.mediaError = errors.join(' · ');
   return attachments;
@@ -260,7 +262,7 @@ async function capture(tab, session) {
     if (session && draft) { draft.error = error.message; await save(draft); }
     message = draft ? `Bản nháp trong cài đặt Megaku · ${error.message}` : error.message;
     if (draft && !draft.sentence) {
-      await openApp(tab.windowId, 'drafts').catch(() => {});
+      await openApp(tab.windowId, 'drafts').catch(() => { });
     }
   } finally {
     if (message) {
@@ -290,23 +292,23 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id === chrome.runtime.id && sender.tab && sender.frameId === 0 && videoPage.test(sender.url || '') &&
-      message.destination === 'background') {
+    message.destination === 'background') {
     const operation = message.type === 'save-caption-preferences'
       ? savePreferences(Object.fromEntries(['captionStyle', 'captionPlacement', 'captionPosition']
         .filter(key => Object.hasOwn(message, key)).map(key => [key, message[key]])))
       : message.type === 'download-subtitles' && /(^|\.)(primevideo\.com|amazon\.com|amazon\.co\.jp)$/.test(new URL(sender.url).hostname) ? downloadSubtitles(message.url)
-      : message.type === 'tokenize-subtitles' ? tokenizeSubtitles(message.texts)
-      : message.type === 'open-megaku' ? openApp(sender.tab.windowId)
-      : message.type === 'initialize-local-data' ? syncVocabularyFile()
-      : message.type === 'set-vocabulary-status' ? setVocabularyStatus(message) : null;
+        : message.type === 'tokenize-subtitles' ? tokenizeSubtitles(message.texts)
+          : message.type === 'open-megaku' ? openApp(sender.tab.windowId)
+            : message.type === 'initialize-local-data' ? syncVocabularyFile()
+              : message.type === 'set-vocabulary-status' ? setVocabularyStatus(message) : null;
     if (operation) {
       operation.then(value => respond({ value }), error => respond({ error: error.message }));
       return true;
     }
   }
   if (sender.id === chrome.runtime.id && sender.url?.split('#')[0] === folderSetupUrl &&
-      message.destination === 'background' &&
-      ['sync-vocabulary-file', 'sync-preferences-file'].includes(message.type)) {
+    message.destination === 'background' &&
+    ['sync-vocabulary-file', 'sync-preferences-file'].includes(message.type)) {
     const operation = message.type === 'sync-vocabulary-file' ? syncVocabularyFile() : savePreferences({});
     operation.then(value => respond({ value }), error => respond({ error: error.message }));
     return true;
@@ -326,7 +328,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const current = await subtitlePlayer(optionsTab, message.tabId, message.revision, message.annotationRevision);
       if (!current) return null;
       if (message.tabId === current.tab.id && message.revision === current.state.revision &&
-          message.annotationRevision === current.state.annotationRevision) delete current.state.cues;
+        message.annotationRevision === current.state.annotationRevision) delete current.state.cues;
       return { ...current.state, tabId: current.tab.id };
     }
     if (message.type === 'subtitle-jump') {

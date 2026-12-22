@@ -16,7 +16,7 @@ globalThis.MegakuLiveCaptions = {
       const root = video.closest('.html5-video-player, .watch-video, .video-js, .shaka-video-container') || document;
       const selector = youtube ? '.ytp-caption-window-container .caption-visual-line'
         : netflix ? '.player-timedtext-text-container'
-        : '.vjs-text-track-display .vjs-text-track-cue, .shaka-text-container, [data-testid="subtitle"]';
+          : '.vjs-text-track-display .vjs-text-track-cue, .shaka-text-container, [data-testid="subtitle"]';
       const lines = Array.from(root.querySelectorAll(selector), node => node.innerText?.trim()).filter(Boolean);
       if (lines.length) return lines.join('\n');
       for (const track of video.textTracks) {

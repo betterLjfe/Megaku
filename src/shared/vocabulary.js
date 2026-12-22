@@ -2,7 +2,7 @@ const asbplayerStatuses = ['new', 'new', 'learning', 'remembered', 'remembered',
 const statuses = new Set([...asbplayerStatuses, 'ignored']);
 const exportStatus = { new: 1, learning: 2, remembered: 4, mature: 5, ignored: 0 };
 export const vocabularyLabels = {
-  new: 'Mới trong kho', learning: 'Đang học', remembered: 'Đã học', mature: 'Nhớ vĩnh viễn', ignored: 'Bỏ qua'
+  new: 'Mới trong kho', learning: 'Đang học', remembered: 'Đã học', mature: 'Nhớ vĩnh viễn', ignored: 'Địa danh, tên riêng'
 };
 
 export const normalizeWord = word => word.normalize('NFKC').trim().toLowerCase();

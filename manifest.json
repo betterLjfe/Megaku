@@ -52,7 +52,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "src/shared/vocabulary.js"
+        "src/shared/vocabulary.js",
+        "src/shared/caption-fonts.js"
       ],
       "matches": [
         "https://*.primevideo.com/*",
