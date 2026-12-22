@@ -14,7 +14,8 @@
           !/\/(?:GetVodPlaybackResources|GetPlaybackResources)\/?$/i.test(url.pathname)) return;
       return {
         page: MegakuEpisodePage(), number: ++sequence,
-        episode: url.searchParams.get('titleId') || url.searchParams.get('asin') || ''
+        episode: url.searchParams.get('titleId') || url.searchParams.get('asin') ||
+          url.searchParams.get('episodeId') || url.searchParams.get('gti') || ''
       };
     } catch {
       // Leave requests that do not have a usable URL to the browser.
@@ -22,17 +23,19 @@
   }
 
   function publish() {
-    if (catalog?.page !== MegakuEpisodePage()) return;
+    if (!catalog) return;
+    const page = MegakuEpisodePage();
+    if (catalog.page !== page) {
+      if (!MegakuEpisodeMatches(catalog.episode)) return;
+      catalog = { ...catalog, page };
+    }
     document.dispatchEvent(new CustomEvent('megaku:prime-tracks', { detail: JSON.stringify(catalog) }));
   }
 
   function read(request, data) {
     const page = MegakuEpisodePage();
-    if (request.page !== page) {
-      const address = new URL(location.href);
-      const pageIds = [...address.pathname.split('/'), ...['episodeId', 'titleId', 'asin', 'gti'].map(key => address.searchParams.get(key))];
-      if (!request.episode || !pageIds.includes(request.episode)) return;
-    }
+    const episode = request.episode || data?.resources?.catalogMetadataV2?.catalog?.id || data?.catalogMetadataV2?.catalog?.id || '';
+    if (request.page !== page && !MegakuEpisodeMatches(episode)) return;
     if (catalog?.page === page && request.number < catalog.number) return;
     const list = data?.timedTextUrls?.result?.subtitleUrls ?? data?.subtitleUrls ??
       data?.resources?.playbackResources?.subtitleUrls;
@@ -44,7 +47,7 @@
     });
     catalog = {
       ...request, page,
-      episode: request.episode || data?.resources?.catalogMetadataV2?.catalog?.id || data?.catalogMetadataV2?.catalog?.id || '',
+      episode,
       tracks
     };
     publish();

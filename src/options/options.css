@@ -479,6 +479,7 @@ article img {
 :is(#subtitleNow, #subtitleList) .new { text-decoration-color: #ff646b; }
 :is(#subtitleNow, #subtitleList) .learning { text-decoration-color: #ffd75b; }
 :is(#subtitleNow, #subtitleList) .remembered { text-decoration-color: #63e79a; }
+:is(#subtitleNow, #subtitleList) .ignored { text-decoration-color: #b0c4d2; }
 
 @media (max-width: 700px) {
   .app {

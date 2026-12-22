@@ -1,5 +1,5 @@
 (() => {
-  function create(root, { getVideo, getLanguage, onTrack, onStatus, updateRenderedWords }) {
+  function create(root, { live, getVideo, getLanguage, onTrack, onStatus, updateRenderedWords }) {
     const file = root.querySelector('#file');
     const tracks = root.querySelector('#primeTracks');
     const clear = root.querySelector('#clear');
@@ -18,7 +18,11 @@
     let manual = false;
     let loading = false;
     let attempt;
+    const youtube = location.hostname === 'www.youtube.com';
+    let youtubeData;
+    let nextLookup = 0;
 
+    const liveHint = 'Bật CC trên trình phát để ghi từng câu hoặc nạp tệp phụ đề để xem toàn bộ.';
     function setStatus(text) {
       if (status.textContent === text) return;
       status.textContent = text;
@@ -34,13 +38,15 @@
       list.replaceChildren();
       setStatus(track
         ? `Đã nạp ${track.cues.length} câu · ${track.label}`
-        : 'Đang chờ tệp phụ đề từ Prime. Bạn cũng có thể chọn tệp trên máy.');
+        : live ? liveHint : 'Đang chờ tệp phụ đề từ Prime. Bạn cũng có thể chọn tệp trên máy.');
       onTrack(track);
       if (preview.open && track) preview.ontoggle();
     }
 
     function reset(samePage = false) {
       ++request;
+      youtubeData = undefined;
+      nextLookup = 0;
       previousCatalog = samePage ? activeCatalog || previousCatalog : undefined;
       activeCatalog = undefined;
       attempt = undefined;
@@ -52,6 +58,7 @@
       file.value = '';
       file.disabled = false;
       setTrack(null);
+      if (started && !samePage) document.dispatchEvent(new Event('megaku:request-prime-tracks'));
     }
 
     function languageCode(value) {
@@ -63,6 +70,8 @@
     }
 
     function start() {
+      if (youtube) return setStatus('Đang tìm phụ đề YouTube…');
+      if (live) return setStatus(liveHint);
       started = true;
       document.dispatchEvent(new Event('megaku:request-prime-tracks'));
     }
@@ -72,7 +81,8 @@
       try {
         const data = JSON.parse(event.detail);
         if (data.page !== MegakuEpisodePage() || !Number.isSafeInteger(data.number) || !Array.isArray(data.tracks)) return;
-        if (latestCatalog && data.number <= latestCatalog.number) return;
+        if (latestCatalog && (data.number < latestCatalog.number ||
+            (data.number === latestCatalog.number && data.page === latestCatalog.page))) return;
         latestCatalog = data;
         if (started) onStatus();
       } catch {
@@ -80,7 +90,86 @@
       }
     });
 
+    function youtubeId() {
+      return location.pathname === '/watch' ? new URLSearchParams(location.search).get('v')
+        : location.pathname.split('/')[2];
+    }
+
+    function youtubeUrl(value) {
+      const url = new URL(value);
+      if (url.origin !== location.origin || url.pathname !== '/api/timedtext' ||
+          url.searchParams.get('v') !== youtubeId() || url.username || url.password) return;
+      url.searchParams.set('fmt', 'json3');
+      return url;
+    }
+
+    if (youtube) document.addEventListener('megaku:youtube', event => {
+      if (manual || loaded || typeof event.detail !== 'string' || event.detail.length > 5000000) return;
+      try {
+        const data = JSON.parse(event.detail);
+        if (!data.id || data.id !== youtubeId()) return;
+        if (Array.isArray(data.events)) {
+          youtubeData = data;
+          if (!loading) onStatus();
+        } else if (!choices.length && Array.isArray(data.tracks)) {
+          choices = data.tracks.slice(0, 150).filter(track =>
+            typeof track.label === 'string' && typeof track.language === 'string' && youtubeUrl(track.url));
+          if (!choices.length) return;
+          tracks.replaceChildren(new Option('Chọn phụ đề YouTube', ''),
+            ...choices.map((track, index) => new Option(track.label, String(index))));
+          tracks.hidden = false;
+          const index = choices.indexOf(data.tracks[data.index]);
+          tracks.value = String(index < 0 ? 0 : index);
+          onStatus();
+        }
+      } catch { /* Ignore invalid page messages. */ }
+    });
+
+    function preloadYoutube() {
+      if (manual || loaded || loading || !youtubeId()) return;
+      if (!choices.length && !youtubeData && Date.now() >= nextLookup) {
+        nextLookup = Date.now() + 3000;
+        document.dispatchEvent(new Event('megaku:youtube-request'));
+        if (!choices.length && !youtubeData) setStatus('Chưa thấy phụ đề YouTube. ' + liveHint);
+      }
+      if (youtubeData) {
+        const data = youtubeData;
+        youtubeData = undefined;
+        void load('YouTube · ' + (data.language || 'CC'), () => youtubeCues(data.events));
+      } else if (!attempt && choices.length) {
+        attempt = true;
+        void loadYoutube(choices[tracks.value]);
+      }
+    }
+
+    function youtubeCues(events) {
+      const cues = [];
+      for (const event of events || []) {
+        const start = event.tStartMs / 1000;
+        const end = start + event.dDurationMs / 1000;
+        const text = event.segs?.map(segment => segment.utf8).join('').trim();
+        if (!text || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+        const previous = cues.at(-1);
+        if (previous && previous.end > start && previous.start < start) previous.end = start;
+        cues.push({ start, end, text });
+      }
+      if (!cues.length) throw new Error('YouTube chưa trả về phụ đề. Hãy bật CC gốc.');
+      return cues;
+    }
+
+    function loadYoutube(track) {
+      return load(track.label, async () => {
+        const url = youtubeUrl(track.url);
+        if (!url) throw new Error('Video đã thay đổi.');
+        const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+        const text = response.ok ? await response.text() : '';
+        if (!text.trim()) throw new Error('Hãy bật CC gốc trên YouTube để lấy phụ đề.');
+        return youtubeCues(JSON.parse(text).events);
+      });
+    }
+
     function preload() {
+      if (youtube) return preloadYoutube();
       if (!started || latestCatalog?.page !== MegakuEpisodePage()) return;
       if (previousCatalog && (latestCatalog.number <= previousCatalog.number ||
           (latestCatalog.episode && latestCatalog.episode === previousCatalog.episode))) return;
@@ -122,10 +211,10 @@
       };
       loading = tracks.disabled = true;
       file.disabled = local;
-      setStatus(local ? 'Đang đọc tệp phụ đề…' : 'Đang tải toàn bộ tệp phụ đề từ Prime…');
+      setStatus(local ? 'Đang đọc tệp phụ đề…' : youtube ? 'Đang tải phụ đề YouTube…' : 'Đang tải toàn bộ tệp phụ đề từ Prime…');
       try {
         const text = await read();
-        if (isCurrent()) setTrack({ label, cues: MegakuSubtitles.parse(text) });
+        if (isCurrent()) setTrack({ label, cues: Array.isArray(text) ? text : MegakuSubtitles.parse(text) });
       } catch (error) {
         if (isCurrent()) {
           if (!local && !loaded) tracks.value = '';
@@ -151,6 +240,7 @@
       const track = choices[tracks.value];
       if (!track) return;
       manual = true;
+      if (youtube) return loadYoutube(track);
       void loadPrime(track);
     };
     file.onchange = () => {
@@ -171,7 +261,7 @@
       loading = tracks.disabled = file.disabled = false;
       tracks.value = '';
       setTrack(null);
-      setStatus('Chọn tệp phụ đề từ Prime hoặc từ máy.');
+      setStatus(live ? liveHint : 'Chọn tệp phụ đề từ Prime hoặc từ máy.');
     };
     exportButton.onclick = () => {
       if (!loaded) return;
@@ -217,7 +307,12 @@
       }
     }
 
-    return { start, preload, reset, refreshList, getStatus: () => status.textContent };
+    function hasNextEpisode() {
+      return Boolean(activeCatalog?.episode && latestCatalog?.episode &&
+        latestCatalog.episode !== activeCatalog.episode && latestCatalog.page === MegakuEpisodePage());
+    }
+
+    return { start, preload, reset, refreshList, hasNextEpisode, getStatus: () => status.textContent };
   }
 
   globalThis.MegakuTrackPicker = { create };

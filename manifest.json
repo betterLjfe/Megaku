@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Megaku",
   "version": "0.4.0",
-  "description": "Ghi câu khi xem Prime Video và gửi sang Anki.",
+  "description": "Ghi câu từ Prime Video, U-NEXT, Netflix và YouTube để gửi sang Anki.",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
@@ -38,7 +38,9 @@
   },
   "commands": {
     "record-dialogue": {
-      "suggested_key": { "default": "Ctrl+Shift+F" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+F"
+      },
       "description": "Bắt đầu hoặc kết thúc đoạn thoại gửi sang Anki"
     },
     "_execute_action": {
@@ -50,16 +52,26 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "src/shared/vocabulary.js"
+        "src/shared/vocabulary.js",
+        "src/shared/caption-fonts.js"
       ],
       "matches": [
         "https://*.primevideo.com/*",
         "https://www.amazon.co.jp/*",
-        "https://www.amazon.com/*"
+        "https://www.amazon.com/*",
+        "https://www.youtube.com/*",
+        "https://www.netflix.com/*",
+        "https://video.unext.jp/*"
       ]
     }
   ],
   "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/prime-video/youtube.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://*.primevideo.com/*",
@@ -77,12 +89,16 @@
       "matches": [
         "https://*.primevideo.com/*",
         "https://www.amazon.co.jp/*",
-        "https://www.amazon.com/*"
+        "https://www.amazon.com/*",
+        "https://www.youtube.com/*",
+        "https://www.netflix.com/*",
+        "https://video.unext.jp/*"
       ],
       "js": [
         "src/prime-video/episode-page.js",
         "src/prime-video/subtitles.js",
         "src/prime-video/track-picker.js",
+        "src/prime-video/live-captions.js",
         "src/prime-video/content.js"
       ],
       "css": [

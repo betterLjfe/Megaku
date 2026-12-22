@@ -8,7 +8,7 @@ import { miningTarget, normalizeWord, subtitleWords, vocabularyIndex, yomitanWor
 
 const optionsUrl = chrome.runtime.getURL(chrome.runtime.getManifest().options_ui.page);
 const folderSetupUrl = chrome.runtime.getURL('src/options/folder-setup.html');
-const primePage = /^https:\/\/(?:[\w.-]+\.)?primevideo\.com\/|^https:\/\/www\.amazon\.(?:co\.jp|com)\//;
+const videoPage = /^https:\/\/(?:www\.youtube\.com|www\.netflix\.com|video\.unext\.jp)\/|^https:\/\/(?:[\w.-]+\.)?primevideo\.com\/|^https:\/\/www\.amazon\.(?:co\.jp|com)\//;
 
 let recording = false;
 let dialogue;
@@ -20,7 +20,7 @@ async function player(tabId, type, data = {}) {
   try {
     reply = await chrome.tabs.sendMessage(tabId, { destination: 'player', type, ...data }, { frameId: 0 });
   } catch {
-    throw new Error('Mở hoặc tải lại tab Prime Video rồi thử lại.');
+    throw new Error('Mở hoặc tải lại tab video rồi thử lại.');
   }
   if (reply?.error) throw new Error(reply.error);
   return reply?.value;
@@ -47,10 +47,12 @@ async function tokenizeSubtitles(texts) {
     index: result.index,
     content: result.content?.map(parts => parts.map(part => ({
       text: part.text,
-      ...(part.headwords && { headwords: part.headwords.flat(Infinity).map(entry => ({
-        term: entry.term,
-        sources: entry.sources?.map(source => ({ matchSource: source.matchSource }))
-      })) })
+      ...(part.headwords && {
+        headwords: part.headwords.flat(Infinity).map(entry => ({
+          term: entry.term,
+          sources: entry.sources?.map(source => ({ matchSource: source.matchSource }))
+        }))
+      })
     })))
   }));
 }
@@ -59,7 +61,7 @@ async function currentEpisodeVocabulary(optionsTab) {
   if (!optionsTab) return null;
   const tabs = await chrome.tabs.query({ windowId: optionsTab.windowId });
   const candidates = tabs.filter(tab => tab.id && tab.id !== optionsTab.id && !tab.discarded &&
-    (!tab.url || primePage.test(tab.url)));
+    (!tab.url || videoPage.test(tab.url)));
   candidates.sort((left, right) => (right.lastAccessed ?? 0) - (left.lastAccessed ?? 0) ||
     Math.abs(left.index - optionsTab.index) - Math.abs(right.index - optionsTab.index));
   for (const tab of candidates) {
@@ -73,7 +75,7 @@ async function subtitlePlayer(optionsTab, knownTabId, revision, annotationRevisi
   if (!optionsTab) return null;
   const tabs = await chrome.tabs.query({});
   const candidates = tabs.filter(tab => tab.id && tab.id !== optionsTab.id && !tab.discarded &&
-    (!tab.url || primePage.test(tab.url)));
+    (!tab.url || videoPage.test(tab.url)));
   candidates.sort((left, right) => Number(right.windowId === optionsTab.windowId) - Number(left.windowId === optionsTab.windowId) ||
     (right.lastAccessed ?? 0) - (left.lastAccessed ?? 0) ||
     Math.abs(left.index - optionsTab.index) - Math.abs(right.index - optionsTab.index));
@@ -88,7 +90,7 @@ async function subtitlePlayer(optionsTab, knownTabId, revision, annotationRevisi
 }
 
 async function openApp(windowId, view) {
-  const url = `${optionsUrl}#${view}`;
+  const url = view ? `${optionsUrl}#${view}` : optionsUrl;
   const tabs = await chrome.tabs.query({ windowId });
   const existing = tabs.find(tab => tab.url?.split('#')[0] === optionsUrl);
   if (existing) await chrome.tabs.update(existing.id, { url, active: true });
@@ -151,8 +153,8 @@ async function record(tabId, snapshot, session) {
   } catch (error) {
     errors.push(`Âm thanh: ${error.message}`);
   } finally {
-    await recorder('release').catch(() => {});
-    await player(tabId, 'restore').catch(() => {});
+    await recorder('release').catch(() => { });
+    await player(tabId, 'restore').catch(() => { });
   }
   if (errors.length) attachments.mediaError = errors.join(' · ');
   return attachments;
@@ -213,7 +215,7 @@ async function capture(tab, session) {
   let message = '';
   let badge = '!';
   try {
-    if (!primePage.test(tab.url || '')) {
+    if (!videoPage.test(tab.url || '')) {
       await chrome.runtime.openOptionsPage();
       return;
     }
@@ -232,7 +234,7 @@ async function capture(tab, session) {
     if (session || recordingMode(settings.mode) !== 'text') {
       await chrome.action.setBadgeText({ tabId, text: 'REC' });
       try {
-        Object.assign(draft, await useOffscreen('USER_MEDIA', 'Ghi đoạn người dùng chọn trên tab Prime Video.',
+        Object.assign(draft, await useOffscreen('USER_MEDIA', 'Ghi đoạn người dùng chọn trên tab video.',
           () => record(tabId, snapshot, session)));
       } catch (error) {
         draft.mediaError = error.message;
@@ -260,7 +262,7 @@ async function capture(tab, session) {
     if (session && draft) { draft.error = error.message; await save(draft); }
     message = draft ? `Bản nháp trong cài đặt Megaku · ${error.message}` : error.message;
     if (draft && !draft.sentence) {
-      await openApp(tab.windowId, 'drafts').catch(() => {});
+      await openApp(tab.windowId, 'drafts').catch(() => { });
     }
   } finally {
     if (message) {
@@ -289,25 +291,24 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id === chrome.runtime.id && sender.tab && sender.frameId === 0 && primePage.test(sender.url || '') &&
-      message.destination === 'background') {
+  if (sender.id === chrome.runtime.id && sender.tab && sender.frameId === 0 && videoPage.test(sender.url || '') &&
+    message.destination === 'background') {
     const operation = message.type === 'save-caption-preferences'
       ? savePreferences(Object.fromEntries(['captionStyle', 'captionPlacement', 'captionPosition']
         .filter(key => Object.hasOwn(message, key)).map(key => [key, message[key]])))
-      : message.type === 'download-subtitles' ? downloadSubtitles(message.url)
-      : message.type === 'tokenize-subtitles' ? tokenizeSubtitles(message.texts)
-      : message.type === 'open-vocabulary' ? openApp(sender.tab.windowId, 'vocabulary')
-      : message.type === 'open-subtitles' ? openApp(sender.tab.windowId, 'subtitles')
-      : message.type === 'initialize-local-data' ? syncVocabularyFile()
-      : message.type === 'set-vocabulary-status' ? setVocabularyStatus(message) : null;
+      : message.type === 'download-subtitles' && /(^|\.)(primevideo\.com|amazon\.com|amazon\.co\.jp)$/.test(new URL(sender.url).hostname) ? downloadSubtitles(message.url)
+        : message.type === 'tokenize-subtitles' ? tokenizeSubtitles(message.texts)
+          : message.type === 'open-megaku' ? openApp(sender.tab.windowId)
+            : message.type === 'initialize-local-data' ? syncVocabularyFile()
+              : message.type === 'set-vocabulary-status' ? setVocabularyStatus(message) : null;
     if (operation) {
       operation.then(value => respond({ value }), error => respond({ error: error.message }));
       return true;
     }
   }
   if (sender.id === chrome.runtime.id && sender.url?.split('#')[0] === folderSetupUrl &&
-      message.destination === 'background' &&
-      ['sync-vocabulary-file', 'sync-preferences-file'].includes(message.type)) {
+    message.destination === 'background' &&
+    ['sync-vocabulary-file', 'sync-preferences-file'].includes(message.type)) {
     const operation = message.type === 'sync-vocabulary-file' ? syncVocabularyFile() : savePreferences({});
     operation.then(value => respond({ value }), error => respond({ error: error.message }));
     return true;
@@ -327,7 +328,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const current = await subtitlePlayer(optionsTab, message.tabId, message.revision, message.annotationRevision);
       if (!current) return null;
       if (message.tabId === current.tab.id && message.revision === current.state.revision &&
-          message.annotationRevision === current.state.annotationRevision) delete current.state.cues;
+        message.annotationRevision === current.state.annotationRevision) delete current.state.cues;
       return { ...current.state, tabId: current.tab.id };
     }
     if (message.type === 'subtitle-jump') {

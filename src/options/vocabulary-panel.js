@@ -79,7 +79,7 @@ export function setupVocabularyPanel(stored, request) {
     const pages = Math.max(1, Math.ceil(matches.length / pageSize));
     page = Math.min(page, pages - 1);
     listTitle.textContent = isEpisode ? 'Chưa gặp trong tập' : labels[selected];
-    if (isEpisode && !episode) episodeNote.textContent = 'Mở tập phim trên Prime Video và chờ tệp phụ đề để xem từ chưa gặp.';
+    if (isEpisode && !episode) episodeNote.textContent = 'Mở video và nạp tệp phụ đề để xem từ chưa gặp.';
     else if (!matches.length) episodeNote.textContent = term ? 'Không tìm thấy từ phù hợp.' : 'Danh sách này chưa có từ.';
     else episodeNote.textContent = isEpisode && episode.title
       ? `${formatCount.format(matches.length)} dạng từ · ${episode.title}`
